@@ -2,393 +2,281 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>率土之滨 · 我的卡池 v2026.11.25.3</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>率土之滨 · 多用户卡池 v2026.12.08.2</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#f5f6f8;color:#111;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:12px}
-.app{max-width:720px;margin:0 auto}
-h1{font-size:23px;margin:0}
-.title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px}
-.version{display:inline-block;font-size:12px;font-weight:600;color:#245c9e;background:#eaf2ff;border:1px solid #c7daf8;border-radius:999px;padding:4px 8px;white-space:nowrap}
-.sub{font-size:13px;color:#666;line-height:1.5;margin-bottom:10px}
-.status{font-size:12px;background:#fff;border:1px solid #e2e5e9;border-radius:9px;padding:8px 10px;margin-bottom:10px}
-.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:10px}
-button{min-height:40px;border:1px solid #d5d8dc;border-radius:9px;background:#fff;font-size:13px;padding:7px 9px}
-.search{display:grid;grid-template-columns:minmax(0,1fr) 78px;gap:7px;margin-bottom:4px}
-.search input{width:100%;min-width:0;height:40px;border:1px solid #d5d8dc;border-radius:9px;padding:0 10px;font-size:16px}
-.search-summary{font-size:12px;color:#666;min-height:17px;margin-bottom:6px}
-.empty-search{padding:22px 12px;text-align:center;color:#777;background:#fff;border:1px solid #e4e6e8;border-radius:11px;margin-bottom:8px}
-.jump{display:grid;grid-template-columns:1fr 90px;gap:7px;margin-bottom:10px}
-.jump input{height:40px;border:1px solid #d5d8dc;border-radius:9px;padding:0 10px;font-size:16px}
-.card{background:#fff;border:1px solid #e4e6e8;border-radius:11px;padding:9px;margin-bottom:8px}
-.card.sel{outline:2px solid #f0b429}
-.row{display:grid;grid-template-columns:28px 34px minmax(0,1fr);gap:6px;align-items:center}
-.owned{width:22px;height:22px}
-.idx{font-size:12px;color:#777;text-align:center}
-.name,.note{width:100%;min-width:0;height:38px;border:1px solid #e3e5e8;border-radius:8px;padding:0 8px;font-size:16px}
-.note{font-size:14px;margin-top:7px}
-.actions{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:7px}
-.actions button{min-height:34px;font-size:12px;padding:0 3px}
-.footer{font-size:12px;color:#777;line-height:1.5;margin:10px 2px}
-.bottom-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:2px 0 12px}
-.auth-panel{border:1px solid #c9d6e8;border-radius:10px;background:#fff;padding:12px;margin-bottom:10px}
-.auth-panel[hidden]{display:none}
-.auth-panel label{display:block;font-weight:600;font-size:13px;margin:8px 0 6px}
-.auth-panel input{width:100%;height:42px;border:1px solid #d5d8dc;border-radius:8px;font-size:16px;padding:8px}
-.auth-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:9px 0}
-.auth-help{color:#555;font-size:12px;line-height:1.65}
-.auth-panel a,.cloud-status a{color:#1760aa}
-.auth-panel .manual{margin-top:8px;width:100%}
-.cloud-status{font-size:12px;color:#555;margin:0 0 10px;line-height:1.5;overflow-wrap:anywhere}
-.savebox{display:none;background:#fff;border:1px solid #dfe3e7;border-radius:10px;padding:10px;margin-top:10px}
-.savebox textarea{width:100%;min-height:220px;border:1px solid #dfe3e7;border-radius:8px;padding:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
-.save-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}
+body{margin:0;padding:12px;background:#f5f6f8;color:#151719;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.app{max-width:720px;margin:auto}.title-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:5px}
+h1{font-size:23px;margin:0}.version{font-size:12px;font-weight:600;color:#245c9e;background:#eaf2ff;border:1px solid #c7daf8;border-radius:999px;padding:4px 8px}
+.sub,.hint{font-size:12px;color:#5b6067;line-height:1.65;margin:7px 0 10px}.status,.panel,.card{background:white;border:1px solid #e2e5e9;border-radius:10px;padding:10px;margin-bottom:9px}
+.status{font-size:12px;line-height:1.6;overflow-wrap:anywhere}button,select,input{font-family:inherit}
+button{min-height:40px;border:1px solid #d5d8dc;border-radius:9px;background:white;font-size:13px;padding:7px 9px;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}button.primary{background:#175da6;color:white;border-color:#175da6}
+button.danger{color:#ae3030}.tools,.bottom-tools,.pool-controls,.auth-actions,.save-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:10px}
+.account-line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.pool-select{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;gap:7px;margin-bottom:9px;font-size:14px;font-weight:600}
+.pool-select select,.search input,.jump input,.auth-panel input{height:42px;border:1px solid #d5d8dc;border-radius:9px;padding:0 10px;font-size:16px;width:100%;min-width:0;background:white}
+.search{display:grid;grid-template-columns:minmax(0,1fr) 78px;gap:7px;margin-bottom:3px}
+.search-summary{font-size:12px;color:#62676c;min-height:18px;margin:0 0 6px}.jump{display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:7px;margin-bottom:10px}
+.card.sel{outline:2px solid #f0b429}.row{display:grid;grid-template-columns:28px 34px minmax(0,1fr);gap:6px;align-items:center}
+.owned{width:22px;height:22px}.idx{font-size:12px;color:#777;text-align:center}.name,.note{width:100%;min-width:0;height:38px;border:1px solid #e3e5e8;border-radius:8px;padding:0 8px;font-size:16px}
+.note{font-size:14px;margin-top:7px}.actions{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:7px}.actions button{min-height:34px;font-size:12px;padding:0 3px}
+.empty{padding:26px 12px;text-align:center;color:#777;background:white;border:1px solid #e4e6e8;border-radius:10px;margin-bottom:10px}
+.auth-panel[hidden],.savebox[hidden],.compat[hidden]{display:none}.auth-panel label{display:block;font-weight:600;font-size:13px;margin:10px 0 6px}.auth-panel input{margin-bottom:8px}
+a{color:#1760aa;overflow-wrap:anywhere}.savebox textarea{width:100%;min-height:180px;border:1px solid #dfe3e7;border-radius:8px;padding:8px;font:12px ui-monospace,SFMono-Regular,Menlo,monospace}
+.notice{color:#774b00;background:#fff8e5;border:1px solid #e8dbb0;padding:9px;border-radius:8px;font-size:12px;line-height:1.6;margin-bottom:9px}
 @media(max-width:560px){.app{max-width:430px}}
 </style>
 </head>
 <body>
 <div class="app">
-<div class="title-row"><h1>率土之滨 · 我的卡池</h1><span class="version" title="页面功能版本">v2026.11.25.3</span></div>
-<div class="sub">公开数据源：GitHub <code>OpenAI-Pub/lutu-card-pool/cards.json</code>。页面支持本地编辑；首次授权 GitHub 后，点击“保存更新”即可直接提交 cards.json。</div>
-<div class="status" id="status">正在读取 GitHub 最新卡池…</div>
-<div class="cloud-status" id="cloudStatus" role="status" aria-live="polite">云端保存：首次使用需要授权 GitHub，Token 不会写入仓库。</div>
-<div class="auth-panel" id="authPanel" hidden>
-  <b>连接 GitHub，直接保存到仓库</b>
-  <label for="githubToken">GitHub Fine-grained Personal Access Token</label>
-  <input id="githubToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="在这里粘贴 Token（不要发送给任何人）">
+  <div class="title-row"><h1>率土之滨 · 我的卡池</h1><span class="version">v2026.12.08.2</span></div>
+  <p class="sub">每个 GitHub 用户拥有独立存储；同一账号可创建卡池1、卡池2等多个卡池。原账号的旧版 cards.json 继续作为卡池1。</p>
+  <div class="status" id="accountStatus">尚未连接 GitHub</div>
   <div class="auth-actions">
-    <button id="connectAndSave" type="button">连接并保存</button>
-    <button id="disconnectGitHub" type="button">断开授权</button>
+    <button id="connectButton" class="primary">连接 / 切换 GitHub 账号</button>
+    <button id="disconnectButton">断开账号</button>
   </div>
-  <div class="auth-help">仅授权仓库 <b>wangcanhao-cmd/OpenAI-Pub</b>，选择 <b>Contents: Read and write</b>，建议 30 天有效期。Token 只保留在当前浏览器标签页的会话存储，不会写进源码、cards.json 或发送到其他网站。<a href="https://github.com/settings/personal-access-tokens/new?name=LuTu+Card+Pool&target_name=wangcanhao-cmd&expires_in=30&contents=write" target="_blank" rel="noopener noreferrer">创建限权 Token（GitHub）</a></div>
-  <button id="manualSave" class="manual" type="button">改用手动复制 JSON（备用）</button>
-</div>
-
-<div class="tools">
-  <button id="add">＋ 新增武将</button>
-  <button id="ownedFirst">已拥有优先</button>
-  <button id="copy">复制为文字</button>
-  <button id="saveGitHub">保存更新</button>
-</div>
-
-<div class="search" role="search">
-  <input id="searchCards" type="search" autocomplete="off" placeholder="搜索武将名称或备注" aria-label="搜索武将名称或备注">
-  <button id="clearSearch" type="button">清空</button>
-</div>
-<div class="search-summary" id="searchSummary" aria-live="polite"></div>
-
-<div class="jump">
-  <input id="target" type="number" inputmode="numeric" min="1" placeholder="移动到第几位">
-  <button id="move">移动</button>
-</div>
-
-<div id="list"></div>
-<div class="bottom-tools">
-  <button id="addBottom">＋ 新增武将</button>
-  <button id="saveGitHubBottom">保存更新</button>
-</div>
-<div class="jump">
-  <input id="targetBottom" type="number" inputmode="numeric" min="1" placeholder="移动到第几位">
-  <button id="moveBottom">移动</button>
-</div>
-
-<div class="savebox" id="savebox">
-  <b>最新版 cards.json</b>
-  <textarea id="jsonout" spellcheck="false"></textarea>
-  <div class="save-actions">
-    <button id="copyJson">复制 JSON</button>
-    <button id="openEdit">打开 GitHub 编辑页</button>
+  <div class="panel auth-panel" id="authPanel" hidden>
+    <b>连接自己的 GitHub 仓库</b>
+    <label for="githubToken">Fine-grained Personal Access Token</label>
+    <input id="githubToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="在本机粘贴 Token，不要发送给他人">
+    <div class="auth-actions"><button id="authorizeButton" class="primary">验证并连接</button><button id="closeAuthButton">关闭</button></div>
+    <p class="hint">原用户 wangcanhao-cmd：选择 <b>OpenAI-Pub</b> 仓库。其他用户：先在自己账号下创建名为 <b>lutu-card-pools</b> 的仓库（可设 Private，创建时勾选 Add a README，默认分支保持 main），然后授权该仓库的 <b>Contents: Read and write</b>。Token 只保留在当前标签页的 sessionStorage 中，不会上传到编辑器的仓库。</p>
+    <p class="hint"><a href="https://github.com/new?name=lutu-card-pools" target="_blank" rel="noopener noreferrer">为其他用户创建专属仓库</a> · <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">生成限权 Token</a></p>
   </div>
-  <div class="footer">这是备用手动保存方式：复制 JSON，在 GitHub 编辑页替换文件内容并提交。日常请使用“保存更新”按钮。</div>
+  <div class="panel">
+    <div class="pool-select"><label for="poolSelect">当前卡池</label><select id="poolSelect" disabled><option value="">先连接 GitHub</option></select></div>
+    <div class="pool-controls"><button id="addPool" disabled>＋ 新增卡池</button><button id="renamePool" disabled>重命名卡池</button></div>
+    <div class="hint" id="poolLocation">不同 GitHub 账号之间不会共享卡池文件。</div>
+    <div id="legacyImport" class="compat" hidden><button id="importLegacy" type="button">导入本机旧版未保存卡池</button><p class="hint">仅导入旧版浏览器缓存，不会删除原缓存；需要点击保存更新才会写入 GitHub。</p></div>
+  </div>
+  <div id="message" class="status" role="status" aria-live="polite">连接账号后读取个人卡池。</div>
+  <div class="tools">
+    <button id="add">＋ 新增武将</button><button id="ownedFirst">已拥有优先</button>
+    <button id="copy">复制为文字</button><button id="saveGitHub" class="primary">保存更新</button>
+  </div>
+  <div class="search"><input id="searchCards" type="search" autocomplete="off" placeholder="搜索武将名称或备注" aria-label="搜索武将"><button id="clearSearch">清空</button></div>
+  <div class="search-summary" id="searchSummary" aria-live="polite"></div>
+  <div class="jump"><input id="target" type="number" inputmode="numeric" min="1" placeholder="移动到第几位"><button id="move">移动</button></div>
+  <div id="list"><div class="empty">请连接 GitHub 后选择卡池。</div></div>
+  <div class="bottom-tools"><button id="addBottom">＋ 新增武将</button><button id="saveGitHubBottom" class="primary">保存更新</button></div>
+  <div class="jump"><input id="targetBottom" type="number" inputmode="numeric" min="1" placeholder="移动到第几位"><button id="moveBottom">移动</button></div>
+  <div class="panel"><button id="manualSave">导出 JSON / 手动提交（备用）</button></div>
+  <div class="panel savebox" id="savebox" hidden><b>当前卡池 JSON（包含未提交修改）</b><textarea id="jsonout" spellcheck="false"></textarea>
+    <div class="save-actions"><button id="copyJson">复制 JSON</button><button id="openEdit">打开对应 GitHub 文件</button></div>
+    <p class="hint">这是备份和备用方案。正常情况下点击“保存更新”即可直接写入当前用户的当前卡池。</p>
+  </div>
+  <p class="hint">本地编辑按 GitHub 账号及卡池分开缓存。切换卡池不会自动提交；保存成功后显示 GitHub Commit。不要向任何人透露个人 Token。</p>
 </div>
-
-<div class="footer">本地编辑会自动保存在当前浏览器，刷新不会丢。GitHub 提交后才会成为所有设备和 ChatGPT 都能读取的正式版本。</div>
-</div>
-
 <script>
-const localKey='stzb_pub_cards_edit_v1';
-const tokenKey='stzb_cards_github_token_session_v1';
-const githubContentApi='https://api.github.com/repos/wangcanhao-cmd/OpenAI-Pub/contents/lutu-card-pool/cards.json';
-let d=[],sel=null,sourceUpdated='',loadedSnapshot=null,savingToGitHub=false,githubTokenInMemory='';
-function cardsSnapshot(cards){
-  return JSON.stringify(cards.map((c,i)=>({id:i+1,owned:c.owned!==false,name:c.name||'',note:c.note||''})));
-}
-function getGitHubToken(){
-  if(githubTokenInMemory)return githubTokenInMemory;
-  try{return sessionStorage.getItem(tokenKey)||''}catch(e){return ''}
-}
-function setGitHubToken(value){
-  githubTokenInMemory=value;
-  try{if(value)sessionStorage.setItem(tokenKey,value);else sessionStorage.removeItem(tokenKey)}catch(e){}
-}
-function setCloudStatus(message,commitUrl){
-  const el=document.getElementById('cloudStatus');
-  el.textContent=message;
-  if(commitUrl && /^https:\/\/github\.com\/wangcanhao-cmd\/OpenAI-Pub\/commit\/[a-f0-9]+$/.test(commitUrl)){
-    const link=document.createElement('a');
-    link.href=commitUrl;link.target='_blank';link.rel='noopener noreferrer';link.textContent=' 查看提交记录';
-    el.appendChild(link);
-  }
-}
-function showAuthPanel(message){
-  const panel=document.getElementById('authPanel');
-  panel.hidden=false;
-  if(message)setCloudStatus(message);
-  panel.scrollIntoView({behavior:'smooth',block:'nearest'});
-}
-function hideAuthPanel(){document.getElementById('authPanel').hidden=true;}
-function utf8ToBase64(text){
-  const bytes=new TextEncoder().encode(text);
-  let binary='';
-  for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);
-  return btoa(binary);
-}
-function base64ToUtf8(value){
-  const binary=atob(value.replace(/\s/g,''));
-  const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
-  return new TextDecoder().decode(bytes);
-}
-function githubHeaders(token){
-  return {'Accept':'application/vnd.github+json','Authorization':'Bearer '+token,
-    'X-GitHub-Api-Version':'2022-11-28'};
-}
-async function githubResponse(response){
-  const body=await response.json().catch(()=>({}));
-  if(!response.ok){
-    const e=new Error('GitHub HTTP '+response.status+': '+(body.message||'请求失败'));
-    e.status=response.status;throw e;
-  }
-  return body;
-}
-async function saveDirectlyToGitHub(){
-  if(savingToGitHub)return;
-  const token=getGitHubToken();
-  if(!token){showAuthPanel('尚未授权 GitHub。请创建限权 Token，粘贴后点击“连接并保存”。');return;}
-  if(!loadedSnapshot){
-    showAuthPanel('网页尚未成功读取 GitHub 卡池。请检查网络并刷新，避免覆盖未知版本。');
-    return;
-  }
-  savingToGitHub=true;
-  document.getElementById('saveGitHub').disabled=true;
-  document.getElementById('saveGitHubBottom').disabled=true;
-  setCloudStatus('正在核对 GitHub 最新版本…');
-  try{
-    const currentResponse=await fetch(githubContentApi+'?ref=main',{headers:githubHeaders(token),cache:'no-store'});
-    const current=await githubResponse(currentResponse);
-    if(!current.sha || current.encoding!=='base64' || typeof current.content!=='string')
-      throw new Error('GitHub 文件响应缺少 SHA 或内容');
-    const remote=JSON.parse(base64ToUtf8(current.content));
-    if(!Array.isArray(remote.cards))throw new Error('GitHub cards.json 数据格式不正确');
-    const remoteSnapshot=cardsSnapshot(remote.cards);
-    if(remoteSnapshot!==loadedSnapshot){
-      setCloudStatus('检测到 GitHub 已有更新，未覆盖远端数据。请先使用备用方式备份本地 JSON，再重新打开页面核对。');
-      openSaveBox();
-      return;
-    }
-    const savedSnapshot=cardsSnapshot(d);
-    if(savedSnapshot===remoteSnapshot){
-      setCloudStatus('GitHub 内容已经是最新的，无需重复提交。');
-      hideAuthPanel();return;
-    }
-    const payload=buildJson();
-    setCloudStatus('正在直接提交 cards.json 至 GitHub…');
-    const response=await fetch(githubContentApi,{
-      method:'PUT',
-      headers:{...githubHeaders(token),'Content-Type':'application/json'},
-      body:JSON.stringify({
-        message:'Update LuTu card pool via editor',
-        content:utf8ToBase64(payload),
-        sha:current.sha,
-        branch:'main'
-      })
-    });
-    const result=await githubResponse(response);
-    if(!result.commit?.sha)throw new Error('GitHub 未返回提交记录，请核对仓库状态');
-    loadedSnapshot=savedSnapshot;
-    sourceUpdated=JSON.parse(payload).updatedAt;
-    saveLocal();
-    hideAuthPanel();
-    const editedAgain=cardsSnapshot(d)!==savedSnapshot;
-    setCloudStatus(editedAgain?'已成功提交，但保存期间又发生本地修改；请再保存一次。':'保存成功：GitHub 已收到新卡池，GitHub Pages 将自动重新部署。',result.commit.html_url);
-    document.getElementById('status').textContent='GitHub 已提交 · '+d.length+' 张 · '+sourceUpdated;
-  }catch(e){
-    if(e.status===401){setGitHubToken('');showAuthPanel('Token 无效或已过期（401）。请重新授权。');}
-    else if(e.status===403){showAuthPanel('GitHub 拒绝写入（403）。请确认 Token 已选择 OpenAI-Pub 并授予 Contents: Read and write。');}
-    else if(e.status===404){showAuthPanel('找不到仓库文件（404）。请检查 Token 的仓库访问权限。');}
-    else if(e.status===409){setCloudStatus('写入发生冲突（409），未覆盖其他设备的提交。请备份本地修改并刷新页面。');openSaveBox();}
-    else if(e.status===422){setCloudStatus('GitHub 拒绝本次数据提交（422）。请检查仓库权限或数据格式。');}
-    else setCloudStatus('保存未确认：'+(e.message||'网络异常')+'。本地修改仍保留，请查看 GitHub 提交记录后再重试。');
-  }finally{
-    savingToGitHub=false;
-    document.getElementById('saveGitHub').disabled=false;
-    document.getElementById('saveGitHubBottom').disabled=false;
-  }
-}
+'use strict';
+const $=id=>document.getElementById(id);
+const VERSION='v2026.12.08.2';
+const OWNER='wangcanhao-cmd';
+const MAIN_REPO='OpenAI-Pub';
+const PERSONAL_REPO='lutu-card-pools';
+const OLD_TOKEN_KEY='stzb_cards_github_token_session_v1';
+const TOKEN_KEY='stzb_multi_pool_token_session_v1';
+const OLD_CARDS_KEY='stzb_pub_cards_edit_v1';
+const LOCAL_PREFIX='stzb_multi_pool_v1:';
+let token='',user='',repo='',poolDir='',pools=[],active=null,d=[],sel=null;
+let baseSnapshot=null,baseSha=null,loading=false,saving=false,revision=0,conflict=false,conflictBaseline=null;
 
-function esc(s){return String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]))}
-function saveLocal(){localStorage.setItem(localKey,JSON.stringify({cards:d,sourceUpdated}))}
-function renumber(){d.forEach((c,i)=>c.id=i+1)}
+function escapeHtml(value){return String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+function normalizeCards(cards){return cards.map((c,i)=>({id:i+1,owned:c.owned!==false,name:String(c.name||''),note:String(c.note||'')}));}
+function snapshot(cards){return JSON.stringify(normalizeCards(cards));}
+function pathFor(id){if(user===OWNER){return id==='pool1'?'lutu-card-pool/cards.json':'lutu-card-pool/pools/'+id+'.json';}return 'pools/'+id+'.json';}
+function remoteUrl(path){return 'https://api.github.com/repos/'+encodeURIComponent(user)+'/'+encodeURIComponent(repo)+'/contents/'+path.split('/').map(encodeURIComponent).join('/');}
+function localKey(path){return LOCAL_PREFIX+user+'/'+repo+'/'+path;}
+function currentName(){return active?.name||'卡池';}
+function setMessage(message,url=''){
+  const el=$('message');el.textContent=message;
+  if(url&&/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/commit\/[0-9a-f]+$/.test(url)){
+    const a=document.createElement('a');a.textContent=' 查看 GitHub 提交';a.href=url;a.target='_blank';a.rel='noopener noreferrer';el.appendChild(a);
+  }
+}
+function updateAccount(){
+  $('accountStatus').textContent=user?'已连接 @'+user+' · 存储仓库：'+user+'/'+repo:'未连接 GitHub · 尚未打开任何用户的卡池';
+  $('poolLocation').textContent=active?'GitHub 文件：'+user+'/'+repo+'/'+active.path:'不同 GitHub 账号使用各自的专属仓库，不会混存';
+}
+function setBusy(flag){loading=flag; $('connectButton').disabled=flag; $('disconnectButton').disabled=flag; $('poolSelect').disabled=flag||!user; $('addPool').disabled=flag||!user; $('renamePool').disabled=flag||!active;
+  $('saveGitHub').disabled=flag||!active;$('saveGitHubBottom').disabled=flag||!active;}
+function getCached(path){try{return JSON.parse(localStorage.getItem(localKey(path)))}catch{return null}}
+function saveLocal(){if(!user||!active)return;const data={cards:normalizeCards(d),name:active.name,baseline:(conflict&&conflictBaseline!==null)?conflictBaseline:baseSnapshot,sha:baseSha,modifiedAt:new Date().toISOString()};
+  try{localStorage.setItem(localKey(active.path),JSON.stringify(data));}catch(e){setMessage('本机空间不足，无法缓存修改：'+e.message)}}
+function markChanged(){revision++;saveLocal();setMessage('“'+currentName()+'”已在本机编辑，尚未提交 GitHub。')}
+function renumber(){d=normalizeCards(d)}
 function render(){
-  renumber();
-  const list=document.getElementById('list');
-  list.innerHTML='';
-  const term=document.getElementById('searchCards').value.trim().toLocaleLowerCase();
-  let shown=0;
+  const list=$('list');list.textContent='';if(!active){list.innerHTML='<div class="empty">请先连接 GitHub 并选择卡池。</div>';$('searchSummary').textContent='';return}
+  renumber();const term=$('searchCards').value.trim().toLocaleLowerCase();let count=0;
   d.forEach((c,i)=>{
-    if(term && !String(c.name||'').toLocaleLowerCase().includes(term) && !String(c.note||'').toLocaleLowerCase().includes(term))return;
-    shown++;
-    const el=document.createElement('div');
-    el.className='card'+(sel===i?' sel':'');
-    el.dataset.i=i;
-    el.innerHTML=`<div class="row">
-      <input class="owned" type="checkbox" ${c.owned?'checked':''}>
-      <span class="idx">${String(i+1).padStart(2,'0')}</span>
-      <input class="name" value="${esc(c.name||'')}">
-    </div>
-    <input class="note" value="${esc(c.note||'')}" placeholder="备注，例如：拆 / 暂时分解">
-    <div class="actions">
-      <button class="top">置顶</button><button class="up">↑</button><button class="down">↓</button><button class="bottom">置底</button><button class="del">删除</button>
-    </div>`;
+    if(term&&![c.name,c.note].some(s=>s.toLocaleLowerCase().includes(term)))return;
+    count++;const el=document.createElement('div');el.className='card'+(sel===i?' sel':'');el.dataset.i=String(i);
+    el.innerHTML=`<div class="row"><input class="owned" type="checkbox" ${c.owned?'checked':''}><span class="idx">${String(i+1).padStart(2,'0')}</span><input class="name" value="${escapeHtml(c.name)}"></div><input class="note" placeholder="备注" value="${escapeHtml(c.note)}"><div class="actions"><button class="top">置顶</button><button class="up">↑</button><button class="down">↓</button><button class="bottom">置底</button><button class="del danger">删除</button></div>`;
     list.appendChild(el);
   });
-  if(term && shown===0){
-    const empty=document.createElement('div');
-    empty.className='empty-search';
-    empty.textContent='没有找到匹配的武将';
-    list.appendChild(empty);
-  }
-  document.getElementById('searchSummary').textContent=term?'找到 '+shown+' / '+d.length+' 张':'';
-  document.getElementById('status').textContent='当前 '+d.length+' 张 · 本地编辑已保存';
-  saveLocal();
+  if(!count)list.innerHTML='<div class="empty">'+(term?'没有匹配的武将':'这个卡池目前为空，可添加武将。')+'</div>';
+  $('searchSummary').textContent=term?'找到 '+count+' / '+d.length+' 张':'共 '+d.length+' 张';
 }
-async function load(){
-  let remote=null;
+function utf8Base64(text){const bytes=new TextEncoder().encode(text);let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte);return btoa(binary)}
+function base64Utf8(text){const binary=atob(text.replace(/\s/g,''));return new TextDecoder().decode(Uint8Array.from(binary,c=>c.charCodeAt(0)))}
+function headers(){return {'Accept':'application/vnd.github+json','Authorization':'Bearer '+token,'X-GitHub-Api-Version':'2022-11-28'}}
+async function api(url,options={}){let response;try{response=await fetch(url,{...options,headers:{...headers(),...(options.headers||{})},cache:'no-store'})}catch(e){throw Error('连接 GitHub 失败：'+e.message)}
+  const body=await response.json().catch(()=>({}));if(!response.ok){const err=new Error('GitHub HTTP '+response.status+': '+(body.message||'请求失败'));err.status=response.status;throw err}return body;
+}
+async function getFile(path){try{const body=await api(remoteUrl(path)+'?ref=main');if(body.encoding!=='base64'||typeof body.content!=='string')throw Error('无法解码 GitHub 文件');const parsed=JSON.parse(base64Utf8(body.content));if(!Array.isArray(parsed.cards))throw Error('卡池 JSON 格式错误');return {sha:body.sha,data:parsed}}catch(e){if(e.status===404)return null;throw e}}
+async function getPoolFiles(){
+  try{const files=await api(remoteUrl(poolDir)+'?ref=main');if(!Array.isArray(files))throw Error('GitHub 返回的卡池目录无效');return files.filter(f=>f.type==='file'&&/^pool[1-9]\d*\.json$/.test(f.name)).map(f=>f.name.slice(0,-5))}
+  catch(e){if(e.status===404)return [];throw e}
+}
+function savePoolPicker(){const el=$('poolSelect');el.textContent='';for(const p of pools){const o=document.createElement('option');o.value=p.id;o.textContent=p.name+(p.exists?'':'（未上传）');el.appendChild(o)}if(active)el.value=active.id;setBusy(false);updateAccount()}
+async function refreshPools(){
+  const ids=await getPoolFiles();
+  // Include locally created pools that have not been committed yet.
+  const prefix=LOCAL_PREFIX+user+'/'+repo+'/'+poolDir+'/';
+  try{for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key?.startsWith(prefix)){const file=key.slice(prefix.length);if(/^pool[1-9]\d*\.json$/.test(file))ids.push(file.slice(0,-5));}}}catch(e){}
+  if(user===OWNER){ids.unshift('pool1')}else if(!ids.includes('pool1')){ids.unshift('pool1')}
+  pools=[];for(const id of [...new Set(ids)]){
+    const path=pathFor(id);let name='卡池'+(id.match(/\d+/)?.[0]||'1'),exists=true;
+    if(id!=='pool1'||user!==OWNER){try{const file=await getFile(path);if(file){name=String(file.data.poolName||name);exists=true}else exists=false}catch(e){throw Error('读取 '+id+' 失败：'+e.message)}}
+    const local=getCached(path);if(local?.name && !exists)name=local.name;
+    if(id==='pool1'&&user===OWNER)name='卡池1（原卡池）';
+    pools.push({id,path,name,exists});
+  }
+}
+async function openPool(id){
+  const next=pools.find(p=>p.id===id);if(!next)throw Error('找不到卡池 '+id);
+  setBusy(true);active=next;sel=null;$('searchCards').value='';$('savebox').hidden=true;conflict=false;conflictBaseline=null;
   try{
-    const r=await fetch('./cards.json?ts='+Date.now(),{cache:'no-store'});
-    if(!r.ok)throw new Error('HTTP '+r.status);
-    remote=await r.json();
-  }catch(e){
-    document.getElementById('status').textContent='GitHub读取失败，尝试本地缓存：'+e.message;
-  }
-  loadedSnapshot=remote&&Array.isArray(remote.cards)?cardsSnapshot(remote.cards):null;
-  let local=null;
-  try{local=JSON.parse(localStorage.getItem(localKey))}catch(e){}
-  if(local && Array.isArray(local.cards) && local.sourceUpdated===remote?.updatedAt){
-    d=local.cards;sourceUpdated=local.sourceUpdated||'';
-  }else if(remote && Array.isArray(remote.cards)){
-    d=remote.cards.map(c=>({id:c.id,owned:c.owned!==false,name:c.name||'',note:c.note||''}));
-    sourceUpdated=remote.updatedAt||'';
-  }else if(local && Array.isArray(local.cards)){
-    d=local.cards;sourceUpdated=local.sourceUpdated||'';
-  }else{
-    d=[];
-  }
-  render();
-  if(remote)document.getElementById('status').textContent='已读取 GitHub 最新版 · '+d.length+' 张 · '+(remote.updatedAt||'');
+    const remote=await getFile(next.path);next.exists=!!remote;baseSha=remote?.sha||null;baseSnapshot=remote?snapshot(remote.data.cards):snapshot([]);
+    const cache=getCached(next.path);const remoteCards=normalizeCards(remote?.data.cards||[]);
+    if(cache?.name && !(user===OWNER&&id==='pool1') && cache.baseline===baseSnapshot)next.name=cache.name;
+    if(cache&&Array.isArray(cache.cards)){
+      const localCards=normalizeCards(cache.cards);const localSnapshot=snapshot(localCards);
+      if(cache.baseline===baseSnapshot||localSnapshot===baseSnapshot){d=localCards;}
+      else if(localSnapshot!==baseSnapshot){d=localCards;conflict=true;conflictBaseline=cache.baseline??null;}
+      else d=remoteCards;
+    }else{d=remoteCards}
+    revision++;render();saveLocal();
+    if(conflict)setMessage('注意：本机“'+next.name+'”与 GitHub 版本不同，已保留本机修改；请先导出 JSON 核对，暂不允许覆盖远端。');
+    else if(snapshot(d)!==baseSnapshot)setMessage('已恢复“'+next.name+'”尚未提交的本机修改（'+d.length+' 张）。');
+    else setMessage('已读取“'+next.name+'”：'+d.length+' 张，GitHub '+(remote?'文件已存在':'尚未创建')+'。');
+    $('legacyImport').hidden=!(user===OWNER&&id==='pool1'&&!!localStorage.getItem(OLD_CARDS_KEY));
+  }catch(e){setMessage('载入卡池失败：'+e.message);active=null;d=[];baseSnapshot=null;baseSha=null;render()}
+  finally{savePoolPicker()}
 }
-function moveItem(from,to){
-  if(from<0||from>=d.length)return;
-  to=Math.max(0,Math.min(to,d.length-1));
-  const [x]=d.splice(from,1);d.splice(to,0,x);sel=to;render();
+async function authorize(tokenInput){
+  if(!tokenInput)throw Error('请先粘贴 GitHub Token');token=tokenInput.trim();setMessage('正在确认 GitHub 用户身份和专属仓库…');
+  const account=await api('https://api.github.com/user');const login=account.login;
+  if(!login||!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(login))throw Error('无法确认 GitHub 登录名');
+  const targetRepo=login.toLowerCase()===OWNER.toLowerCase()?MAIN_REPO:PERSONAL_REPO;
+  const metadata=await api('https://api.github.com/repos/'+encodeURIComponent(login)+'/'+encodeURIComponent(targetRepo));
+  if(metadata.owner?.login?.toLowerCase()!==login.toLowerCase())throw Error('目标仓库不属于当前登录用户');
+  if(metadata.default_branch!=='main')throw Error('目标仓库默认分支需要是 main（当前为 '+metadata.default_branch+'）');
+  user=login;repo=targetRepo;poolDir=user.toLowerCase()===OWNER.toLowerCase()?'lutu-card-pool/pools':'pools';
+  const oldToken=token;try{sessionStorage.setItem(TOKEN_KEY,token);sessionStorage.removeItem(OLD_TOKEN_KEY)}catch(e){}
+  await refreshPools();$('authPanel').hidden=true;savePoolPicker();await openPool('pool1');
+  setMessage('已连接 @'+user+' 的独立卡池。'+(snapshot(d)!==baseSnapshot?' 已恢复本机未提交修改。':''));
+  return oldToken;
 }
-document.getElementById('list').addEventListener('click',e=>{
-  const card=e.target.closest('.card');if(!card)return;
-  const i=+card.dataset.i;
+function disconnect(){if(loading||saving)return;token='';user='';repo='';poolDir='';pools=[];active=null;d=[];sel=null;baseSnapshot=null;baseSha=null;conflict=false;conflictBaseline=null;
+  try{sessionStorage.removeItem(TOKEN_KEY);sessionStorage.removeItem(OLD_TOKEN_KEY)}catch(e){}
+  $('authPanel').hidden=false;$('poolSelect').innerHTML='<option>先连接 GitHub</option>';$('poolSelect').disabled=true;$('addPool').disabled=true;$('renamePool').disabled=true;$('legacyImport').hidden=true;
+  updateAccount();render();setMessage('已断开账号。各用户的卡池缓存仍分别保留在当前浏览器中。')
+}
+function buildJson(){renumber();const doc={updatedAt:new Date().toISOString().slice(0,10),count:d.length,cards:normalizeCards(d)};
+  if(!(user===OWNER&&active?.id==='pool1'))doc.poolName=active?.name||'卡池';return JSON.stringify(doc,null,2)}
+async function saveGithub(){
+  if(!active){$('authPanel').hidden=false;setMessage('请先连接 GitHub，再保存当前卡池。');return}
+  if(saving)return;
+  if(conflict){setMessage('远端与本机已有版本冲突，已阻止覆盖。请先导出备份，再重新读取或手动合并。');openManual();return}
+  saving=true;const startRev=revision,expected=baseSnapshot,selected=active;
+  setBusy(true);
+  try{
+    setMessage('正在核对 '+user+'/'+repo+'/'+selected.path+'…');
+    const latest=await getFile(selected.path);const latestSnapshot=latest?snapshot(latest.data.cards):snapshot([]);
+    if(latestSnapshot!==expected || (!!latest)!==selected.exists || (latest?.sha||null)!==baseSha){
+      conflict=true;setMessage('GitHub 上的“'+selected.name+'”已发生其他修改，为避免覆盖已停止保存。请导出本机 JSON 后核对。');openManual();return;
+    }
+    if(startRev!==revision||selected!==active){setMessage('核对 GitHub 时本机卡池发生变化，请重新点击保存。');return}
+    const currentSnapshot=snapshot(d);
+    if(latest && currentSnapshot===latestSnapshot && (latest.data.poolName===selected.name||user===OWNER&&selected.id==='pool1')){
+      setMessage('已是 GitHub 最新内容，无需重复保存。');return;
+    }
+    const payload=buildJson();const payloadObj={message:'Update '+selected.name+' via card pool editor',content:utf8Base64(payload),branch:'main'};
+    if(latest?.sha)payloadObj.sha=latest.sha;
+    setMessage('正在提交“'+selected.name+'”到 GitHub…');
+    const result=await api(remoteUrl(selected.path),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payloadObj)});
+    if(!result.commit?.sha||!result.content?.sha)throw Error('GitHub 未确认提交成功，请核对提交历史');
+    baseSha=result.content.sha;baseSnapshot=currentSnapshot;conflict=false;conflictBaseline=null;selected.exists=true;savePoolPicker();saveLocal();
+    setMessage(revision!==startRev?'已提交，但提交期间还有新修改，请再保存一次。':'保存成功：'+user+'/'+repo+'/'+selected.path,result.commit.html_url);
+  }catch(e){if(e.status===401){setMessage('GitHub Token 已失效，请重新连接。');$('authPanel').hidden=false}
+    else if(e.status===409||e.status===422){conflict=true;setMessage('GitHub 保存冲突（'+e.status+'），已停止覆盖。请导出备份并重新读取。')}
+    else setMessage('保存失败：'+e.message+'。本机数据仍保留，请检查账号、仓库权限和网络。')
+  }finally{saving=false;setBusy(false)}
+}
+function openManual(){if(!active){setMessage('请先选择卡池。');return}const box=$('savebox');box.hidden=false;$('jsonout').value=buildJson();box.scrollIntoView({behavior:'smooth',block:'start'})}
+function addCard(){if(!active){setMessage('请先连接 GitHub 并选择卡池。');return}
+  const name=prompt('新武将名称：','新武将');if(name===null)return;
+  const raw=prompt('插入到第几个后面？\n0=最前面；留空=最后\n当前共 '+d.length+' 张','');if(raw===null)return;
+  const pos=raw.trim()===''?d.length:Number(raw);if(!Number.isInteger(pos)){alert('请输入整数');return}
+  const target=Math.max(0,Math.min(pos,d.length));d.splice(target,0,{id:0,owned:true,name:name.trim()||'新武将',note:''});sel=target;$('searchCards').value='';render();markChanged();
+}
+function moveItem(from,to){if(from<0||from>=d.length)return;const dest=Math.max(0,Math.min(to,d.length-1));const [x]=d.splice(from,1);d.splice(dest,0,x);sel=dest;render();markChanged()}
+function moveSelected(input){if(sel===null){alert('请先点击要移动的卡片空白处');return}const n=Number($(input).value);if(!Number.isInteger(n)||n<1){alert('请输入有效位置');return}moveItem(sel,n-1)}
+$('list').addEventListener('click',e=>{const card=e.target.closest('.card');if(!card||!active)return;const i=Number(card.dataset.i);
   if(e.target.classList.contains('top'))return moveItem(i,0);
   if(e.target.classList.contains('bottom'))return moveItem(i,d.length-1);
-  if(e.target.classList.contains('up')&&i>0)return moveItem(i,i-1);
-  if(e.target.classList.contains('down')&&i<d.length-1)return moveItem(i,i+1);
-  if(e.target.classList.contains('del')){
-    const name=d[i].name?.trim()||'未命名武将';
-    if(!window.confirm(`确定删除第 ${i+1} 张武将「${name}」吗？`))return;
-    d.splice(i,1);sel=null;render();return;
-  }
+  if(e.target.classList.contains('up'))return moveItem(i,i-1);
+  if(e.target.classList.contains('down'))return moveItem(i,i+1);
+  if(e.target.classList.contains('del')){if(!confirm('确定删除第 '+(i+1)+' 张武将「'+(d[i].name||'未命名武将')+'」吗？'))return;d.splice(i,1);sel=null;render();markChanged();return}
   if(!e.target.matches('input')){sel=i;render()}
 });
-document.getElementById('list').addEventListener('input',e=>{
-  const card=e.target.closest('.card');if(!card)return;
-  const i=+card.dataset.i;
-  if(e.target.classList.contains('name'))d[i].name=e.target.value;
-  if(e.target.classList.contains('note'))d[i].note=e.target.value;
-  saveLocal();
+$('list').addEventListener('input',e=>{const card=e.target.closest('.card');if(!card)return;const item=d[Number(card.dataset.i)];if(e.target.classList.contains('name'))item.name=e.target.value;
+  if(e.target.classList.contains('note'))item.note=e.target.value;markChanged();
 });
-document.getElementById('list').addEventListener('change',e=>{
-  const card=e.target.closest('.card');if(!card)return;
-  const i=+card.dataset.i;
-  if(e.target.classList.contains('owned'))d[i].owned=e.target.checked;
-  saveLocal();
-});
-function addCard(){
-  const n=prompt('新武将名称：','新武将');if(n===null)return;
-  const raw=prompt(`插入到第几个后面？\n0=最前面；留空=最后\n当前共 ${d.length} 张`,'');
-  if(raw===null)return;
-  let p=raw.trim()===''?d.length:parseInt(raw,10);
-  if(Number.isNaN(p))return alert('请输入数字');
-  p=Math.max(0,Math.min(p,d.length));
-  d.splice(p,0,{id:0,owned:true,name:n.trim()||'新武将',note:''});sel=p;
-  document.getElementById('searchCards').value='';
-  render();
-}
-document.getElementById('searchCards').addEventListener('input',render);
-document.getElementById('clearSearch').onclick=()=>{
-  const search=document.getElementById('searchCards');
-  search.value='';
-  render();
-  search.focus();
+$('list').addEventListener('change',e=>{const card=e.target.closest('.card');if(!card)return;if(e.target.classList.contains('owned')){d[Number(card.dataset.i)].owned=e.target.checked;markChanged()}});
+$('add').onclick=addCard;$('addBottom').onclick=addCard;
+$('ownedFirst').onclick=()=>{if(!active)return;d.sort((a,b)=>Number(b.owned)-Number(a.owned));sel=null;render();markChanged()};
+$('searchCards').addEventListener('input',render);$('clearSearch').onclick=()=>{$('searchCards').value='';render();$('searchCards').focus()};
+$('move').onclick=()=>moveSelected('target');$('moveBottom').onclick=()=>moveSelected('targetBottom');
+$('copy').onclick=async()=>{const value=normalizeCards(d).map(c=>`${c.owned?'[x]':'[ ]'} ${String(c.id).padStart(2,'0')} ${c.name}${c.note?' — '+c.note:''}`).join('\n');try{await navigator.clipboard.writeText(value);alert('已复制')}catch{prompt('复制武将列表：',value)}};
+$('saveGitHub').onclick=saveGithub;$('saveGitHubBottom').onclick=saveGithub;
+$('manualSave').onclick=openManual;
+$('copyJson').onclick=async()=>{const value=$('jsonout').value||buildJson();try{await navigator.clipboard.writeText(value);alert('JSON 已复制')}catch{prompt('复制 JSON：',value)}};
+$('openEdit').onclick=()=>{if(!active)return;const path=active.path.split('/').map(encodeURIComponent).join('/');const action=active.exists?'edit':'new';const url='https://github.com/'+encodeURIComponent(user)+'/'+encodeURIComponent(repo)+'/'+action+'/main/'+path;window.open(url,'_blank','noopener,noreferrer')};
+$('poolSelect').addEventListener('change',async e=>{await openPool(e.target.value)});
+$('addPool').onclick=()=>{if(!user){$('authPanel').hidden=false;return}
+  const used=new Set(pools.map(p=>p.id));let number=2;while(used.has('pool'+number))number++;
+  const name=prompt('新卡池名称：','卡池'+number);if(name===null)return;const id='pool'+number;
+  const p={id,path:pathFor(id),name:name.trim().slice(0,80)||'卡池'+number,exists:false};
+  pools.push(p);active=p;d=[];sel=null;baseSnapshot=snapshot([]);baseSha=null;conflict=false;conflictBaseline=null;revision++;$('searchCards').value='';render();saveLocal();savePoolPicker();setMessage('已新建“'+p.name+'”（空卡池）。请添加武将后点击“保存更新”，才会创建对应 GitHub 文件。');
 };
-document.getElementById('add').onclick=addCard;
-document.getElementById('addBottom').onclick=addCard;
-document.getElementById('ownedFirst').onclick=()=>{d.sort((a,b)=>(b.owned?1:0)-(a.owned?1:0));sel=null;render()};
-function moveSelected(targetInputId){
-  if(sel===null)return alert('先点一下要移动的卡片空白处');
-  const p=parseInt(document.getElementById(targetInputId).value,10);
-  if(!Number.isInteger(p)||p<1)return alert('请输入有效位置');
-  moveItem(sel,Math.min(p,d.length)-1);
-}
-document.getElementById('move').onclick=()=>moveSelected('target');
-document.getElementById('moveBottom').onclick=()=>moveSelected('targetBottom');
-document.getElementById('copy').onclick=async()=>{
-  renumber();
-  const text=d.map(c=>`${c.owned?'[x]':'[ ]'} ${String(c.id).padStart(2,'0')} ${c.name}${c.note?' — '+c.note:''}`).join('\n');
-  try{await navigator.clipboard.writeText(text);alert('已复制')}catch(e){prompt('复制下面文字：',text)}
+$('renamePool').onclick=()=>{if(!active)return;if(user===OWNER&&active.id==='pool1'){alert('原卡池1继续沿用旧版 cards.json，不修改其名称。');return}
+  const name=prompt('修改卡池名称：',active.name);if(name===null)return;const clean=name.trim().slice(0,80);if(!clean)return alert('名称不能为空');active.name=clean;savePoolPicker();markChanged();
 };
-function buildJson(){
-  renumber();
-  const now=new Date().toISOString().slice(0,10);
-  return JSON.stringify({updatedAt:now,count:d.length,cards:d},null,2);
-}
-function openSaveBox(){
-  const box=document.getElementById('savebox');
-  document.getElementById('jsonout').value=buildJson();
-  box.style.display='block';
-  box.scrollIntoView({behavior:'smooth',block:'start'});
-}
-document.getElementById('saveGitHub').onclick=saveDirectlyToGitHub;
-document.getElementById('saveGitHubBottom').onclick=saveDirectlyToGitHub;
-document.getElementById('connectAndSave').onclick=()=>{
-  const input=document.getElementById('githubToken');
-  const token=input.value.trim();
-  if(!token){setCloudStatus('请先粘贴 GitHub Token。');return;}
-  setGitHubToken(token);
-  input.value='';
-  saveDirectlyToGitHub();
+$('connectButton').onclick=()=>{$('authPanel').hidden=false;$('githubToken').focus()};
+$('closeAuthButton').onclick=()=>{$('authPanel').hidden=true};
+$('disconnectButton').onclick=disconnect;
+$('authorizeButton').onclick=async()=>{const input=$('githubToken');const val=input.value.trim();if(!val){setMessage('请粘贴 GitHub Token。');return}
+  const prior={token,user,repo,poolDir,pools,active,d,baseSnapshot,baseSha,conflict,conflictBaseline};
+  $('authorizeButton').disabled=true;try{await authorize(val);input.value=''}catch(e){token=prior.token;user=prior.user;repo=prior.repo;poolDir=prior.poolDir;pools=prior.pools;active=prior.active;d=prior.d;baseSnapshot=prior.baseSnapshot;baseSha=prior.baseSha;conflict=prior.conflict;conflictBaseline=prior.conflictBaseline;
+    savePoolPicker();render();setMessage('连接失败：'+e.message+'。新用户请先创建自己的 lutu-card-pools 仓库，并授予 Contents 写权限。')}
+  finally{$('authorizeButton').disabled=false}
 };
-document.getElementById('disconnectGitHub').onclick=()=>{
-  setGitHubToken('');
-  document.getElementById('githubToken').value='';
-  hideAuthPanel();
-  setCloudStatus('已清除当前标签页的 GitHub 授权。');
+$('importLegacy').onclick=()=>{if(user!==OWNER||active?.id!=='pool1')return;
+  let legacy;try{legacy=JSON.parse(localStorage.getItem(OLD_CARDS_KEY))}catch{}
+  if(!Array.isArray(legacy?.cards))return alert('没有找到旧版缓存');
+  if(!confirm('是否将旧版浏览器缓存中的 '+legacy.cards.length+' 张武将导入当前卡池1？当前 GitHub 内容不会立即覆盖，仍需点击保存更新。'))return;
+  d=normalizeCards(legacy.cards);sel=null;render();markChanged();setMessage('已导入旧版缓存 '+d.length+' 张，GitHub 原卡池尚未更改。');
 };
-document.getElementById('manualSave').onclick=openSaveBox;
-document.getElementById('copyJson').onclick=async()=>{
-  const text=document.getElementById('jsonout').value||buildJson();
-  try{await navigator.clipboard.writeText(text);alert('JSON 已复制')}catch(e){prompt('复制下面 JSON：',text)}
-};
-document.getElementById('openEdit').onclick=()=>{
-  window.open('https://github.com/wangcanhao-cmd/OpenAI-Pub/edit/main/lutu-card-pool/cards.json','_blank');
-};
-load();
+(async()=>{const saved=(()=>{try{return sessionStorage.getItem(TOKEN_KEY)||sessionStorage.getItem(OLD_TOKEN_KEY)||''}catch{return ''}})();
+  if(saved){try{await authorize(saved)}catch(e){token='';user='';repo='';setMessage('自动连接未成功：'+e.message+'。请检查 GitHub 授权后重新连接。');$('authPanel').hidden=false}}
+  else{$('authPanel').hidden=false;render();updateAccount()}
+})();
 </script>
 </body>
 </html>
