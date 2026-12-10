@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>率土之滨 · 多用户卡池 v2026.12.08.2</title>
+<title>率土之滨 · 多用户卡池 v2026.12.10.1</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:12px;background:#f5f6f8;color:#151719;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -24,7 +24,7 @@ button.danger{color:#ae3030}.tools,.bottom-tools,.pool-controls,.auth-actions,.s
 .owned{width:22px;height:22px}.idx{font-size:12px;color:#777;text-align:center}.name,.note{width:100%;min-width:0;height:38px;border:1px solid #e3e5e8;border-radius:8px;padding:0 8px;font-size:16px}
 .note{font-size:14px;margin-top:7px}.actions{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:7px}.actions button{min-height:34px;font-size:12px;padding:0 3px}
 .empty{padding:26px 12px;text-align:center;color:#777;background:white;border:1px solid #e4e6e8;border-radius:10px;margin-bottom:10px}
-.auth-panel[hidden],.savebox[hidden],.compat[hidden]{display:none}.auth-panel label{display:block;font-weight:600;font-size:13px;margin:10px 0 6px}.auth-panel input{margin-bottom:8px}
+.auth-panel[hidden],.savebox[hidden]{display:none}.auth-panel label{display:block;font-weight:600;font-size:13px;margin:10px 0 6px}.auth-panel input{margin-bottom:8px}
 a{color:#1760aa;overflow-wrap:anywhere}.savebox textarea{width:100%;min-height:180px;border:1px solid #dfe3e7;border-radius:8px;padding:8px;font:12px ui-monospace,SFMono-Regular,Menlo,monospace}
 .notice{color:#774b00;background:#fff8e5;border:1px solid #e8dbb0;padding:9px;border-radius:8px;font-size:12px;line-height:1.6;margin-bottom:9px}
 @media(max-width:560px){.app{max-width:430px}}
@@ -32,8 +32,8 @@ a{color:#1760aa;overflow-wrap:anywhere}.savebox textarea{width:100%;min-height:1
 </head>
 <body>
 <div class="app">
-  <div class="title-row"><h1>率土之滨 · 我的卡池</h1><span class="version">v2026.12.08.2</span></div>
-  <p class="sub">每个 GitHub 用户拥有独立存储；同一账号可创建卡池1、卡池2等多个卡池。原账号的旧版 cards.json 继续作为卡池1。</p>
+  <div class="title-row"><h1>率土之滨 · 我的卡池</h1><span class="version">v2026.12.10.1</span></div>
+  <p class="sub">每个 GitHub 用户拥有独立存储；同一账号可创建卡池1、卡池2等多个卡池。原账号的 cards.json 仍是卡池1，与其他卡池采用统一的 JSON 格式。</p>
   <div class="status" id="accountStatus">尚未连接 GitHub</div>
   <div class="auth-actions">
     <button id="connectButton" class="primary">连接 / 切换 GitHub 账号</button>
@@ -51,7 +51,6 @@ a{color:#1760aa;overflow-wrap:anywhere}.savebox textarea{width:100%;min-height:1
     <div class="pool-select"><label for="poolSelect">当前卡池</label><select id="poolSelect" disabled><option value="">先连接 GitHub</option></select></div>
     <div class="pool-controls"><button id="addPool" disabled>＋ 新增卡池</button><button id="renamePool" disabled>重命名卡池</button></div>
     <div class="hint" id="poolLocation">不同 GitHub 账号之间不会共享卡池文件。</div>
-    <div id="legacyImport" class="compat" hidden><button id="importLegacy" type="button">导入本机旧版未保存卡池</button><p class="hint">仅导入旧版浏览器缓存，不会删除原缓存；需要点击保存更新才会写入 GitHub。</p></div>
   </div>
   <div id="message" class="status" role="status" aria-live="polite">连接账号后读取个人卡池。</div>
   <div class="tools">
@@ -74,16 +73,15 @@ a{color:#1760aa;overflow-wrap:anywhere}.savebox textarea{width:100%;min-height:1
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const VERSION='v2026.12.08.2';
+const VERSION='v2026.12.10.1';
 const OWNER='wangcanhao-cmd';
 const MAIN_REPO='OpenAI-Pub';
 const PERSONAL_REPO='lutu-card-pools';
 const OLD_TOKEN_KEY='stzb_cards_github_token_session_v1';
 const TOKEN_KEY='stzb_multi_pool_token_session_v1';
-const OLD_CARDS_KEY='stzb_pub_cards_edit_v1';
 const LOCAL_PREFIX='stzb_multi_pool_v1:';
 let token='',user='',repo='',poolDir='',pools=[],active=null,d=[],sel=null;
-let baseSnapshot=null,baseSha=null,loading=false,saving=false,revision=0,conflict=false,conflictBaseline=null;
+let baseSnapshot=null,baseSha=null,basePoolName='',loading=false,saving=false,revision=0,conflict=false,conflictBaseline=null;
 
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
 function normalizeCards(cards){return cards.map((c,i)=>({id:i+1,owned:c.owned!==false,name:String(c.name||''),note:String(c.note||'')}));}
@@ -105,7 +103,7 @@ function updateAccount(){
 function setBusy(flag){loading=flag; $('connectButton').disabled=flag; $('disconnectButton').disabled=flag; $('poolSelect').disabled=flag||!user; $('addPool').disabled=flag||!user; $('renamePool').disabled=flag||!active;
   $('saveGitHub').disabled=flag||!active;$('saveGitHubBottom').disabled=flag||!active;}
 function getCached(path){try{return JSON.parse(localStorage.getItem(localKey(path)))}catch{return null}}
-function saveLocal(){if(!user||!active)return;const data={cards:normalizeCards(d),name:active.name,baseline:(conflict&&conflictBaseline!==null)?conflictBaseline:baseSnapshot,sha:baseSha,modifiedAt:new Date().toISOString()};
+function saveLocal(){if(!user||!active)return;const data={cards:normalizeCards(d),name:active.name,baseline:(conflict&&conflictBaseline!==null)?conflictBaseline:baseSnapshot,serverPoolName:basePoolName,sha:baseSha,modifiedAt:new Date().toISOString()};
   try{localStorage.setItem(localKey(active.path),JSON.stringify(data));}catch(e){setMessage('本机空间不足，无法缓存修改：'+e.message)}}
 function markChanged(){revision++;saveLocal();setMessage('“'+currentName()+'”已在本机编辑，尚未提交 GitHub。')}
 function renumber(){d=normalizeCards(d)}
@@ -140,10 +138,9 @@ async function refreshPools(){
   try{for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key?.startsWith(prefix)){const file=key.slice(prefix.length);if(/^pool[1-9]\d*\.json$/.test(file))ids.push(file.slice(0,-5));}}}catch(e){}
   if(user===OWNER){ids.unshift('pool1')}else if(!ids.includes('pool1')){ids.unshift('pool1')}
   pools=[];for(const id of [...new Set(ids)]){
-    const path=pathFor(id);let name='卡池'+(id.match(/\d+/)?.[0]||'1'),exists=true;
-    if(id!=='pool1'||user!==OWNER){try{const file=await getFile(path);if(file){name=String(file.data.poolName||name);exists=true}else exists=false}catch(e){throw Error('读取 '+id+' 失败：'+e.message)}}
+    const path=pathFor(id);let name='卡池'+(id.match(/\d+/)?.[0]||'1'),exists=false;
+    try{const file=await getFile(path);if(file){name=String(file.data.poolName||name);exists=true}}catch(e){throw Error('读取 '+id+' 失败：'+e.message)}
     const local=getCached(path);if(local?.name && !exists)name=local.name;
-    if(id==='pool1'&&user===OWNER)name='卡池1（原卡池）';
     pools.push({id,path,name,exists});
   }
 }
@@ -152,8 +149,11 @@ async function openPool(id){
   setBusy(true);active=next;sel=null;$('searchCards').value='';$('savebox').hidden=true;conflict=false;conflictBaseline=null;
   try{
     const remote=await getFile(next.path);next.exists=!!remote;baseSha=remote?.sha||null;baseSnapshot=remote?snapshot(remote.data.cards):snapshot([]);
+    basePoolName=remote?String(remote.data.poolName||next.name):next.name;
     const cache=getCached(next.path);const remoteCards=normalizeCards(remote?.data.cards||[]);
-    if(cache?.name && !(user===OWNER&&id==='pool1') && cache.baseline===baseSnapshot)next.name=cache.name;
+    // Keep a pending local rename only when its original GitHub pool name still matches.
+    // Older caches without serverPoolName cannot override the new authoritative poolName.
+    if(cache?.name && cache.baseline===baseSnapshot && (!remote || cache.name===basePoolName || cache.serverPoolName===basePoolName))next.name=cache.name;
     if(cache&&Array.isArray(cache.cards)){
       const localCards=normalizeCards(cache.cards);const localSnapshot=snapshot(localCards);
       if(cache.baseline===baseSnapshot||localSnapshot===baseSnapshot){d=localCards;}
@@ -164,7 +164,6 @@ async function openPool(id){
     if(conflict)setMessage('注意：本机“'+next.name+'”与 GitHub 版本不同，已保留本机修改；请先导出 JSON 核对，暂不允许覆盖远端。');
     else if(snapshot(d)!==baseSnapshot)setMessage('已恢复“'+next.name+'”尚未提交的本机修改（'+d.length+' 张）。');
     else setMessage('已读取“'+next.name+'”：'+d.length+' 张，GitHub '+(remote?'文件已存在':'尚未创建')+'。');
-    $('legacyImport').hidden=!(user===OWNER&&id==='pool1'&&!!localStorage.getItem(OLD_CARDS_KEY));
   }catch(e){setMessage('载入卡池失败：'+e.message);active=null;d=[];baseSnapshot=null;baseSha=null;render()}
   finally{savePoolPicker()}
 }
@@ -182,13 +181,13 @@ async function authorize(tokenInput){
   setMessage('已连接 @'+user+' 的独立卡池。'+(snapshot(d)!==baseSnapshot?' 已恢复本机未提交修改。':''));
   return oldToken;
 }
-function disconnect(){if(loading||saving)return;token='';user='';repo='';poolDir='';pools=[];active=null;d=[];sel=null;baseSnapshot=null;baseSha=null;conflict=false;conflictBaseline=null;
+function disconnect(){if(loading||saving)return;token='';user='';repo='';poolDir='';pools=[];active=null;d=[];sel=null;baseSnapshot=null;baseSha=null;basePoolName='';conflict=false;conflictBaseline=null;
   try{sessionStorage.removeItem(TOKEN_KEY);sessionStorage.removeItem(OLD_TOKEN_KEY)}catch(e){}
-  $('authPanel').hidden=false;$('poolSelect').innerHTML='<option>先连接 GitHub</option>';$('poolSelect').disabled=true;$('addPool').disabled=true;$('renamePool').disabled=true;$('legacyImport').hidden=true;
+  $('authPanel').hidden=false;$('poolSelect').innerHTML='<option>先连接 GitHub</option>';$('poolSelect').disabled=true;$('addPool').disabled=true;$('renamePool').disabled=true;
   updateAccount();render();setMessage('已断开账号。各用户的卡池缓存仍分别保留在当前浏览器中。')
 }
-function buildJson(){renumber();const doc={updatedAt:new Date().toISOString().slice(0,10),count:d.length,cards:normalizeCards(d)};
-  if(!(user===OWNER&&active?.id==='pool1'))doc.poolName=active?.name||'卡池';return JSON.stringify(doc,null,2)}
+function buildJson(){renumber();const doc={updatedAt:new Date().toISOString().slice(0,10),count:d.length,cards:normalizeCards(d),poolName:active?.name||'卡池'};
+  return JSON.stringify(doc,null,2)}
 async function saveGithub(){
   if(!active){$('authPanel').hidden=false;setMessage('请先连接 GitHub，再保存当前卡池。');return}
   if(saving)return;
@@ -203,7 +202,7 @@ async function saveGithub(){
     }
     if(startRev!==revision||selected!==active){setMessage('核对 GitHub 时本机卡池发生变化，请重新点击保存。');return}
     const currentSnapshot=snapshot(d);
-    if(latest && currentSnapshot===latestSnapshot && (latest.data.poolName===selected.name||user===OWNER&&selected.id==='pool1')){
+    if(latest && currentSnapshot===latestSnapshot && latest.data.poolName===selected.name){
       setMessage('已是 GitHub 最新内容，无需重复保存。');return;
     }
     const payload=buildJson();const payloadObj={message:'Update '+selected.name+' via card pool editor',content:utf8Base64(payload),branch:'main'};
@@ -211,7 +210,7 @@ async function saveGithub(){
     setMessage('正在提交“'+selected.name+'”到 GitHub…');
     const result=await api(remoteUrl(selected.path),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payloadObj)});
     if(!result.commit?.sha||!result.content?.sha)throw Error('GitHub 未确认提交成功，请核对提交历史');
-    baseSha=result.content.sha;baseSnapshot=currentSnapshot;conflict=false;conflictBaseline=null;selected.exists=true;savePoolPicker();saveLocal();
+    baseSha=result.content.sha;baseSnapshot=currentSnapshot;basePoolName=JSON.parse(payload).poolName;conflict=false;conflictBaseline=null;selected.exists=true;savePoolPicker();saveLocal();
     setMessage(revision!==startRev?'已提交，但提交期间还有新修改，请再保存一次。':'保存成功：'+user+'/'+repo+'/'+selected.path,result.commit.html_url);
   }catch(e){if(e.status===401){setMessage('GitHub Token 已失效，请重新连接。');$('authPanel').hidden=false}
     else if(e.status===409||e.status===422){conflict=true;setMessage('GitHub 保存冲突（'+e.status+'），已停止覆盖。请导出备份并重新读取。')}
@@ -253,25 +252,19 @@ $('addPool').onclick=()=>{if(!user){$('authPanel').hidden=false;return}
   const used=new Set(pools.map(p=>p.id));let number=2;while(used.has('pool'+number))number++;
   const name=prompt('新卡池名称：','卡池'+number);if(name===null)return;const id='pool'+number;
   const p={id,path:pathFor(id),name:name.trim().slice(0,80)||'卡池'+number,exists:false};
-  pools.push(p);active=p;d=[];sel=null;baseSnapshot=snapshot([]);baseSha=null;conflict=false;conflictBaseline=null;revision++;$('searchCards').value='';render();saveLocal();savePoolPicker();setMessage('已新建“'+p.name+'”（空卡池）。请添加武将后点击“保存更新”，才会创建对应 GitHub 文件。');
+  pools.push(p);active=p;d=[];sel=null;baseSnapshot=snapshot([]);baseSha=null;basePoolName=p.name;conflict=false;conflictBaseline=null;revision++;$('searchCards').value='';render();saveLocal();savePoolPicker();setMessage('已新建“'+p.name+'”（空卡池）。请添加武将后点击“保存更新”，才会创建对应 GitHub 文件。');
 };
-$('renamePool').onclick=()=>{if(!active)return;if(user===OWNER&&active.id==='pool1'){alert('原卡池1继续沿用旧版 cards.json，不修改其名称。');return}
+$('renamePool').onclick=()=>{if(!active)return;
   const name=prompt('修改卡池名称：',active.name);if(name===null)return;const clean=name.trim().slice(0,80);if(!clean)return alert('名称不能为空');active.name=clean;savePoolPicker();markChanged();
 };
 $('connectButton').onclick=()=>{$('authPanel').hidden=false;$('githubToken').focus()};
 $('closeAuthButton').onclick=()=>{$('authPanel').hidden=true};
 $('disconnectButton').onclick=disconnect;
 $('authorizeButton').onclick=async()=>{const input=$('githubToken');const val=input.value.trim();if(!val){setMessage('请粘贴 GitHub Token。');return}
-  const prior={token,user,repo,poolDir,pools,active,d,baseSnapshot,baseSha,conflict,conflictBaseline};
-  $('authorizeButton').disabled=true;try{await authorize(val);input.value=''}catch(e){token=prior.token;user=prior.user;repo=prior.repo;poolDir=prior.poolDir;pools=prior.pools;active=prior.active;d=prior.d;baseSnapshot=prior.baseSnapshot;baseSha=prior.baseSha;conflict=prior.conflict;conflictBaseline=prior.conflictBaseline;
+  const prior={token,user,repo,poolDir,pools,active,d,baseSnapshot,baseSha,basePoolName,conflict,conflictBaseline};
+  $('authorizeButton').disabled=true;try{await authorize(val);input.value=''}catch(e){token=prior.token;user=prior.user;repo=prior.repo;poolDir=prior.poolDir;pools=prior.pools;active=prior.active;d=prior.d;baseSnapshot=prior.baseSnapshot;baseSha=prior.baseSha;basePoolName=prior.basePoolName;conflict=prior.conflict;conflictBaseline=prior.conflictBaseline;
     savePoolPicker();render();setMessage('连接失败：'+e.message+'。新用户请先创建自己的 lutu-card-pools 仓库，并授予 Contents 写权限。')}
   finally{$('authorizeButton').disabled=false}
-};
-$('importLegacy').onclick=()=>{if(user!==OWNER||active?.id!=='pool1')return;
-  let legacy;try{legacy=JSON.parse(localStorage.getItem(OLD_CARDS_KEY))}catch{}
-  if(!Array.isArray(legacy?.cards))return alert('没有找到旧版缓存');
-  if(!confirm('是否将旧版浏览器缓存中的 '+legacy.cards.length+' 张武将导入当前卡池1？当前 GitHub 内容不会立即覆盖，仍需点击保存更新。'))return;
-  d=normalizeCards(legacy.cards);sel=null;render();markChanged();setMessage('已导入旧版缓存 '+d.length+' 张，GitHub 原卡池尚未更改。');
 };
 (async()=>{const saved=(()=>{try{return sessionStorage.getItem(TOKEN_KEY)||sessionStorage.getItem(OLD_TOKEN_KEY)||''}catch{return ''}})();
   if(saved){try{await authorize(saved)}catch(e){token='';user='';repo='';setMessage('自动连接未成功：'+e.message+'。请检查 GitHub 授权后重新连接。');$('authPanel').hidden=false}}
