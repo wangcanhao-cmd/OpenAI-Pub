@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-11-25",
-  "count": 54,
+  "updatedAt": "2026-12-11",
+  "count": 55,
   "cards": [
     {
       "id": 1,
@@ -324,6 +324,12 @@
       "id": 54,
       "owned": true,
       "name": "卞夫人",
+      "note": ""
+    },
+    {
+      "id": 55,
+      "owned": true,
+      "name": "黄月英",
       "note": ""
     }
   ],
