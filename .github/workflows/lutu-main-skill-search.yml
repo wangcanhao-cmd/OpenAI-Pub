@@ -1,0 +1,63 @@
+name: Lutu main skill search
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/lutu-main-skill-search.yml'
+permissions:
+  contents: read
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Clone and install
+        run: |
+          git clone --depth 1 https://github.com/ybytlai78-dev/stzb-battle-sim.git "$RUNNER_TEMP/engine"
+          cd "$RUNNER_TEMP/engine"
+          npm ci --ignore-scripts
+      - name: Screen all lineups
+        run: |
+          cd "$RUNNER_TEMP/engine"
+          cat > search.ts <<'EOF'
+          import {initHeroDB,HERO_REGISTRY,level40} from './src/data/heroes';
+          import {runBattle} from './src/engine/combat';
+          import {writeFileSync} from 'node:fs';
+          await initHeroDB();
+          const ids='h495 h27 h101 h479 sp_zhaoyun h443 h557 h474 h634 h9 h452 h785 h585 h671 weiguan h310 h475 h796 h24 h449 h476 h17 h442 zhouyu h616 h654 h450 h805 h7 h486 h8 h494 h25 h672 h29 h102015 h358 h20 h19 h36 h37 h693 h42 h706 h74 h603 h15'.split(' ');
+          const pos=['前锋','中军','大营'] as const;
+          const make=(ids:string[])=>ids.map((id,i)=>({...level40(HERO_REGISTRY[id]),position:pos[i]}));
+          const enemies=[['h480','h526','h101'],['h27','h13','h498'],['h16','h17','h72'],['h589','h574','h450'],['h475','h476','h24']].map(make);
+          const rows:any[]=[];
+          let battles=0;
+          const start=Date.now();
+          for(const a of ids)for(const b of ids)for(const c of ids){
+            if(a===b||a===c||b===c)continue;
+            const team=make([a,b,c]);
+            if(team.reduce((s,g)=>s+g.cost,0)>10)continue;
+            const groups=team.map(g=>g.mutualExclusionGroup).filter(Boolean);
+            if(new Set(groups).size!==groups.length)continue;
+            let wins=0,draws=0,remaining=0,enemy=0;
+            for(let e=0;e<enemies.length;e++){
+              const r=runBattle({myTeam:structuredClone(team),enemyTeam:structuredClone(enemies[e]),seed:1000+e,maxRounds:8});
+              wins+=Number(r.result==='win');draws+=Number(r.result==='draw');
+              remaining+=r.finalMyTroops.reduce((x,y)=>x+y,0);
+              enemy+=r.finalEnemyTroops.reduce((x,y)=>x+y,0);
+              battles++;
+            }
+            rows.push({ids:[a,b,c],wins,draws,remaining,enemy});
+            if(rows.length%1000===0)console.log(JSON.stringify({lineups:rows.length,battles,seconds:(Date.now()-start)/1000}));
+          }
+          rows.sort((a,b)=>b.wins-a.wins||b.draws-a.draws||b.remaining-a.remaining||a.enemy-b.enemy);
+          writeFileSync('results.json',JSON.stringify({battles,seconds:(Date.now()-start)/1000,rows}));
+          console.log(JSON.stringify(rows.slice(0,20)));
+          EOF
+          npx tsx search.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: main-skill-results
+          path: ${{ runner.temp }}/engine/results.json
