@@ -1,0 +1,26 @@
+name: Lutu simulator smoke test
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/lutu-simulator-check.yml'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fetch upstream simulator into temporary workspace
+        run: |
+          git clone --depth 1 https://github.com/ybytlai78-dev/stzb-battle-sim.git "$RUNNER_TEMP/lutu-engine"
+          git -C "$RUNNER_TEMP/lutu-engine" rev-parse HEAD
+      - name: Install and test
+        run: |
+          cd "$RUNNER_TEMP/lutu-engine"
+          npm ci --ignore-scripts
+          npm test
