@@ -1,0 +1,24 @@
+name: Lutu damage ranking
+on:
+  push:
+    paths:
+      - '.github/workflows/lutu-damage.yml'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: main-skill-round3-results
+          run-id: 49071401951
+          github-token: ${{ github.token }}
+      - run: |
+          python - <<'PY'
+          import json
+          d=json.load(open('results.json'))
+          print('DAMAGE',json.dumps([{k:v for k,v in r.items() if k!='matchups'} for r in sorted(d['rows'],key=lambda r:(r['enemy'],-r['wins']))[:10]]))
+          PY
