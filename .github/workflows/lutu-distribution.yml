@@ -1,0 +1,26 @@
+name: Lutu result distribution
+on:
+  push:
+    paths:
+      - '.github/workflows/lutu-distribution.yml'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: main-skill-rescreen-results
+          run-id: 49052679459
+          github-token: ${{ github.token }}
+      - run: |
+          python - <<'PY'
+          import json,collections
+          d=json.load(open('results.json'))
+          c=collections.Counter((r['wins'],r['draws'],10-r['wins']-r['draws']) for r in d['rows'])
+          print('DISTRIBUTION',json.dumps(sorted([(list(k),v) for k,v in c.items()],reverse=True)))
+          print('TOTAL',len(d['rows']))
+          PY
