@@ -1,0 +1,27 @@
+name: Lutu Zhenluo ranking
+on:
+  push:
+    paths:
+      - '.github/workflows/lutu-zhenluo.yml'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: main-skill-rescreen-results
+          run-id: 49052679459
+          github-token: ${{ github.token }}
+      - run: |
+          python - <<'PY'
+          import json
+          d=json.load(open('results.json'))
+          rows=sorted(d['rows'],key=lambda r:(-r['remaining'],-r['wins']))
+          z=[dict(r,rank=i+1) for i,r in enumerate(rows) if 'h15' in r['ids']]
+          print('ZHENLUO',json.dumps(z[:10]))
+          print('COUNT',len(z))
+          PY
