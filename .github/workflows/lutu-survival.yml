@@ -1,0 +1,24 @@
+name: Lutu survival ranking
+on:
+  push:
+    paths:
+      - '.github/workflows/lutu-survival.yml'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: main-skill-rescreen-results
+          run-id: 49052679459
+          github-token: ${{ github.token }}
+      - run: |
+          python - <<'PY'
+          import json
+          d=json.load(open('results.json'))
+          print('SURVIVAL',json.dumps(sorted(d['rows'],key=lambda r:(-r['remaining'],-r['wins']))[:20]))
+          PY
