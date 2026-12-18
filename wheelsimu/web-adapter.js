@@ -48,41 +48,35 @@
     dialog.close()
     report(value ? '安全连接地址已保存；进入驾驶界面后点击连接' : '连接地址已清除')
   })
-  // With iOS portrait rotation lock, render a landscape controller inside the
-  // portrait viewport. The phone's top edge can point left or right.
-  const sideKey = 'wheelsimu-landscape-side'
-  let side = localStorage.getItem(sideKey) === 'right' ? 'right' : 'left'
-  const panel = document.getElementById('orientation-panel')
-  const switchButton = document.getElementById('orientation-switch')
+  // iPhone keeps a portrait viewport under rotation lock. Present the
+  // controller landscape with the phone's top edge pointing left.
   const virtualLandscape = () => innerHeight > innerWidth
+  const installed = () => navigator.standalone === true ||
+    matchMedia('(display-mode: standalone)').matches ||
+    matchMedia('(display-mode: fullscreen)').matches
+  function reservedTop() {
+    if (!virtualLandscape() || !installed()) return 0
+    // Current iOS web apps can place the viewport below the status bar while
+    // reporting a zero safe-area top inset. Mirror that reserved strip below.
+    const safeTop = getComputedStyle(document.getElementById('safe-area')).paddingTop
+    if (parseFloat(safeTop) > 0) return 0
+    return Math.min(96, Math.max(0, screen.height - innerHeight))
+  }
+  const landscapeWidth = () => innerHeight - reservedTop()
   function layout() {
     const portrait = virtualLandscape()
-    document.body.classList.toggle('virtual-landscape-left', portrait && side === 'left')
-    document.body.classList.toggle('virtual-landscape-right', portrait && side === 'right')
-    canvas.style.width = (portrait ? innerHeight : innerWidth) + 'px'
+    document.body.classList.toggle('virtual-landscape-left', portrait)
+    document.body.style.setProperty('--wheel-landscape-width', landscapeWidth() + 'px')
+    canvas.style.width = (portrait ? landscapeWidth() : innerWidth) + 'px'
     canvas.style.height = (portrait ? innerWidth : innerHeight) + 'px'
-    canvas.style.left = portrait && side === 'left' ? innerWidth + 'px' : '0'
-    canvas.style.top = portrait && side === 'right' ? innerHeight + 'px' : '0'
-    panel.hidden = !portrait || Boolean(localStorage.getItem(sideKey))
-    switchButton.hidden = !portrait || !panel.hidden
+    canvas.style.left = portrait ? innerWidth + 'px' : '0'
+    canvas.style.top = '0'
   }
-  function setSide(nextSide) {
-    side = nextSide
-    localStorage.setItem(sideKey, side)
-    layout()
-    emit('resize')
-    report(side === 'left' ? '横屏方向：手机顶部朝左' : '横屏方向：手机顶部朝右')
-  }
-  document.getElementById('orientation-left').addEventListener('click', () => setSide('left'))
-  document.getElementById('orientation-right').addEventListener('click', () => setSide('right'))
-  switchButton.addEventListener('click', () => setSide(side === 'left' ? 'right' : 'left'))
   layout()
   const touch = event => {
-    const point = !virtualLandscape()
-      ? { clientX: event.clientX, clientY: event.clientY }
-      : side === 'left'
-        ? { clientX: event.clientY, clientY: innerWidth - event.clientX }
-        : { clientX: innerHeight - event.clientY, clientY: event.clientX }
+    const point = virtualLandscape()
+      ? { clientX: event.clientY, clientY: innerWidth - event.clientX }
+      : { clientX: event.clientX, clientY: event.clientY }
     const changed = { identifier: event.pointerId, ...point }
     return { changedTouches: [changed],
       touches: event.type === 'pointerup' || event.type === 'pointercancel' ? [] : [changed] }
@@ -136,7 +130,7 @@
     createCanvas: () => canvas,
     createImage: () => new Image(),
     getWindowInfo: () => ({
-      windowWidth: virtualLandscape() ? innerHeight : innerWidth,
+      windowWidth: virtualLandscape() ? landscapeWidth() : innerWidth,
       windowHeight: virtualLandscape() ? innerWidth : innerHeight,
       pixelRatio: devicePixelRatio || 1,
       safeArea: virtualLandscape() ? null : getSafe()
