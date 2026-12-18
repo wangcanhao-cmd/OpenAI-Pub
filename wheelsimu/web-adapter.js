@@ -45,10 +45,25 @@
     dialog.close()
     report(value ? '安全连接地址已保存；进入驾驶界面后点击连接' : '连接地址已清除')
   })
-  const touch = event => ({
-    changedTouches: [{ identifier: event.pointerId, clientX: event.clientX, clientY: event.clientY }],
-    touches: event.type === 'pointerup' || event.type === 'pointercancel' ? [] : [{ identifier: event.pointerId, clientX: event.clientX, clientY: event.clientY }]
-  })
+  // Safari may keep the viewport portrait when rotation is locked. Rotate the
+  // canvas visually and map browser pointer coordinates back into its landscape frame.
+  const virtualLandscape = () => innerHeight > innerWidth
+  const layout = () => {
+    const portrait = virtualLandscape()
+    document.body.classList.toggle('virtual-landscape', portrait)
+    canvas.style.width = (portrait ? innerHeight : innerWidth) + 'px'
+    canvas.style.height = (portrait ? innerWidth : innerHeight) + 'px'
+    canvas.style.left = portrait ? innerWidth + 'px' : '0'
+  }
+  layout()
+  const touch = event => {
+    const point = virtualLandscape()
+      ? { clientX: event.clientY, clientY: innerWidth - event.clientX }
+      : { clientX: event.clientX, clientY: event.clientY }
+    const changed = { identifier: event.pointerId, ...point }
+    return { changedTouches: [changed],
+      touches: event.type === 'pointerup' || event.type === 'pointercancel' ? [] : [changed] }
+  }
   for (const [type, name] of [['pointerdown', 'start'], ['pointermove', 'move'], ['pointerup', 'end'], ['pointercancel', 'cancel']]) {
     canvas.addEventListener(type, event => {
       event.preventDefault()
@@ -60,7 +75,7 @@
   canvas.addEventListener('contextmenu', event => event.preventDefault())
   document.addEventListener('gesturestart', event => event.preventDefault(), { passive: false })
   document.addEventListener('visibilitychange', () => emit(document.hidden ? 'hide' : 'show'))
-  addEventListener('resize', () => emit('resize'))
+  addEventListener('resize', () => { layout(); emit('resize') })
   async function sensorPermission(type) {
     if (!isSecureContext) throw Error('传感器需要 HTTPS')
     if (!permissionPromises[type]) {
@@ -86,7 +101,7 @@
     }
     const rate = event.rotationRate
     if (rate && [rate.alpha, rate.beta, rate.gamma].every(Number.isFinite)) {
-      callbacks.gyroscope.forEach(fn => fn({ x: rate.beta, y: rate.gamma, z: rate.alpha }))
+      callbacks.gyroscope.forEach(fn => fn({ x: rate.beta * Math.PI / 180, y: rate.gamma * Math.PI / 180, z: rate.alpha * Math.PI / 180 }))
     }
   })
   addEventListener('deviceorientation', event => {
@@ -97,7 +112,13 @@
   const api = {
     createCanvas: () => canvas,
     createImage: () => new Image(),
-    getWindowInfo: () => ({ windowWidth: innerWidth, windowHeight: innerHeight, pixelRatio: devicePixelRatio || 1, safeArea: getSafe() }),
+    getWindowInfo: () => ({
+      windowWidth: virtualLandscape() ? innerHeight : innerWidth,
+      windowHeight: virtualLandscape() ? innerWidth : innerHeight,
+      pixelRatio: devicePixelRatio || 1,
+      // A portrait viewport's cutouts cannot be interpreted as landscape edges.
+      safeArea: virtualLandscape() ? null : getSafe()
+    }),
     getAppBaseInfo: () => ({ language: navigator.language }),
     getStorageSync: key => { try { return JSON.parse(localStorage.getItem(key)) } catch (_) { return null } },
     setStorageSync: (key, value) => localStorage.setItem(key, JSON.stringify(value)),
