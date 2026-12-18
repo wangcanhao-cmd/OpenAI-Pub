@@ -27,6 +27,9 @@
   }
   function openBridge() { input.value = savedBridge(); dialog.showModal(); input.focus() }
   button.addEventListener('click', openBridge)
+  document.getElementById('exit-reopen').addEventListener('click', () => {
+    document.getElementById('exit-screen').hidden = true
+  })
   document.getElementById('bridge-save').addEventListener('click', () => {
     const value = input.value.trim()
     let valid = !value
@@ -127,9 +130,11 @@
     setKeepScreenOn: () => {},
     setPreferredFramesPerSecond: () => {},
     vibrateShort: () => { if (navigator.vibrate) navigator.vibrate(20) },
-    exitMiniProgram: () => report(/^zh/i.test(navigator.language)
-      ? '请关闭浏览器标签页，或返回主屏幕退出网页应用'
-      : 'Close the browser tab or return to the Home Screen to exit'),
+    exitMiniProgram: () => {
+      // Game.exit() has already disconnected the PC and stopped sensors.
+      // iOS Home Screen web apps cannot programmatically terminate their window.
+      document.getElementById('exit-screen').hidden = false
+    },
     createTCPSocket: () => {
       let ws
       const handlers = {}
