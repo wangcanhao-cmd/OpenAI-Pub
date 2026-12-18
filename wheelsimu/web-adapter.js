@@ -48,10 +48,45 @@
     dialog.close()
     report(value ? '安全连接地址已保存；进入驾驶界面后点击连接' : '连接地址已清除')
   })
-  const touch = event => ({
-    changedTouches: [{ identifier: event.pointerId, clientX: event.clientX, clientY: event.clientY }],
-    touches: event.type === 'pointerup' || event.type === 'pointercancel' ? [] : [{ identifier: event.pointerId, clientX: event.clientX, clientY: event.clientY }]
-  })
+  // With iOS portrait rotation lock, render a landscape controller inside the
+  // portrait viewport. The phone's top edge can point left or right.
+  const sideKey = 'wheelsimu-landscape-side'
+  let side = localStorage.getItem(sideKey) === 'right' ? 'right' : 'left'
+  const panel = document.getElementById('orientation-panel')
+  const switchButton = document.getElementById('orientation-switch')
+  const virtualLandscape = () => innerHeight > innerWidth
+  function layout() {
+    const portrait = virtualLandscape()
+    document.body.classList.toggle('virtual-landscape-left', portrait && side === 'left')
+    document.body.classList.toggle('virtual-landscape-right', portrait && side === 'right')
+    canvas.style.width = (portrait ? innerHeight : innerWidth) + 'px'
+    canvas.style.height = (portrait ? innerWidth : innerHeight) + 'px'
+    canvas.style.left = portrait && side === 'left' ? innerWidth + 'px' : '0'
+    canvas.style.top = portrait && side === 'right' ? innerHeight + 'px' : '0'
+    panel.hidden = !portrait || Boolean(localStorage.getItem(sideKey))
+    switchButton.hidden = !portrait || !panel.hidden
+  }
+  function setSide(nextSide) {
+    side = nextSide
+    localStorage.setItem(sideKey, side)
+    layout()
+    emit('resize')
+    report(side === 'left' ? '横屏方向：手机顶部朝左' : '横屏方向：手机顶部朝右')
+  }
+  document.getElementById('orientation-left').addEventListener('click', () => setSide('left'))
+  document.getElementById('orientation-right').addEventListener('click', () => setSide('right'))
+  switchButton.addEventListener('click', () => setSide(side === 'left' ? 'right' : 'left'))
+  layout()
+  const touch = event => {
+    const point = !virtualLandscape()
+      ? { clientX: event.clientX, clientY: event.clientY }
+      : side === 'left'
+        ? { clientX: event.clientY, clientY: innerWidth - event.clientX }
+        : { clientX: innerHeight - event.clientY, clientY: event.clientX }
+    const changed = { identifier: event.pointerId, ...point }
+    return { changedTouches: [changed],
+      touches: event.type === 'pointerup' || event.type === 'pointercancel' ? [] : [changed] }
+  }
   for (const [type, name] of [['pointerdown', 'start'], ['pointermove', 'move'], ['pointerup', 'end'], ['pointercancel', 'cancel']]) {
     canvas.addEventListener(type, event => {
       event.preventDefault()
@@ -63,7 +98,7 @@
   canvas.addEventListener('contextmenu', event => event.preventDefault())
   document.addEventListener('gesturestart', event => event.preventDefault(), { passive: false })
   document.addEventListener('visibilitychange', () => emit(document.hidden ? 'hide' : 'show'))
-  addEventListener('resize', () => emit('resize'))
+  addEventListener('resize', () => { layout(); emit('resize') })
   async function sensorPermission(type) {
     if (!isSecureContext) throw Error('传感器需要 HTTPS')
     if (!permissionPromises[type]) {
@@ -100,7 +135,12 @@
   const api = {
     createCanvas: () => canvas,
     createImage: () => new Image(),
-    getWindowInfo: () => ({ windowWidth: innerWidth, windowHeight: innerHeight, pixelRatio: devicePixelRatio || 1, safeArea: getSafe() }),
+    getWindowInfo: () => ({
+      windowWidth: virtualLandscape() ? innerHeight : innerWidth,
+      windowHeight: virtualLandscape() ? innerWidth : innerHeight,
+      pixelRatio: devicePixelRatio || 1,
+      safeArea: virtualLandscape() ? null : getSafe()
+    }),
     getAppBaseInfo: () => ({ language: navigator.language }),
     getStorageSync: key => { try { return JSON.parse(localStorage.getItem(key)) } catch (_) { return null } },
     setStorageSync: (key, value) => localStorage.setItem(key, JSON.stringify(value)),
