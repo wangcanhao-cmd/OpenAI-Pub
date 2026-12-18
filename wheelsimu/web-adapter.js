@@ -106,7 +106,9 @@
     setKeepScreenOn: () => {},
     setPreferredFramesPerSecond: () => {},
     vibrateShort: () => { if (navigator.vibrate) navigator.vibrate(20) },
-    exitMiniProgram: ({ fail }) => fail && fail(),
+    exitMiniProgram: () => report(/^zh/i.test(navigator.language)
+      ? '请关闭浏览器标签页，或返回主屏幕退出网页应用'
+      : 'Close the browser tab or return to the Home Screen to exit'),
     createTCPSocket: () => {
       let ws
       const handlers = {}

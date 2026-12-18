@@ -802,9 +802,10 @@ class Game {
       this.size()
       if (this.active) this.render()
     })
-    this.frame = frame
+    // Browser animation methods require Window as their receiver.
+    this.frame = frame.bind(window)
     const cancel = typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : null
-    this.cancelFrame = cancel
+    this.cancelFrame = cancel && cancel.bind(window)
     if (api.setPreferredFramesPerSecond) api.setPreferredFramesPerSecond(60)
     this.startDrawing()
   }
