@@ -164,9 +164,13 @@ class Game {
     const right = Math.min(w, bounds.right + 8 * w / WIDTH)
     const top = Math.max(0, bounds.top - 7 * h / HEIGHT)
     const bottom = Math.min(h, bounds.bottom + 6 * h / HEIGHT)
-    this.scaleX = (right - left) / WIDTH
-    this.scaleY = (bottom - top) / HEIGHT
-    this.origin = { x: left, y: top }
+    // Fit the complete controller uniformly. Mirror side clearance around the center.
+    const side = Math.max(left, w - right)
+    this.scale = Math.min((w - 2 * side) / WIDTH, (bottom - top) / HEIGHT)
+    this.origin = {
+      x: (w - WIDTH * this.scale) / 2,
+      y: (top + bottom - HEIGHT * this.scale) / 2
+    }
     this.dpr = Math.min(pixelRatio, 3)
     const pixelWidth = Math.round(w * this.dpr)
     const pixelHeight = Math.round(h * this.dpr)
@@ -496,7 +500,7 @@ class Game {
   point(touch) {
     const x = touch.clientX === undefined ? touch.x : touch.clientX
     const y = touch.clientY === undefined ? touch.y : touch.clientY
-    return { x: (x - this.origin.x) / this.scaleX, y: (y - this.origin.y) / this.scaleY }
+    return { x: (x - this.origin.x) / this.scale, y: (y - this.origin.y) / this.scale }
   }
 
   hit(point, box) {
@@ -1152,9 +1156,9 @@ class Game {
     if (this.page !== 'home') {
       const headerHeight = this.page === 'drive' || this.page === 'edit' ? 114 : 53
       ctx.fillStyle = COLORS.header
-      ctx.fillRect(0, 0, this.canvas.width, (this.origin.y + headerHeight * this.scaleY) * this.dpr)
+      ctx.fillRect(0, 0, this.canvas.width, (this.origin.y + headerHeight * this.scale) * this.dpr)
       if (this.page === 'settings') {
-        const footer = (this.origin.y + 313 * this.scaleY) * this.dpr
+        const footer = (this.origin.y + 313 * this.scale) * this.dpr
         ctx.fillRect(0, footer, this.canvas.width, this.canvas.height - footer)
       }
     }
@@ -1167,7 +1171,7 @@ class Game {
       const height = cover.height * scale
       ctx.drawImage(cover, (w - width) / 2, (h - height) / 2, width, height)
     }
-    ctx.setTransform(this.dpr * this.scaleX, 0, 0, this.dpr * this.scaleY, this.origin.x * this.dpr, this.origin.y * this.dpr)
+    ctx.setTransform(this.dpr * this.scale, 0, 0, this.dpr * this.scale, this.origin.x * this.dpr, this.origin.y * this.dpr)
     this[this.page]()
   }
 }
