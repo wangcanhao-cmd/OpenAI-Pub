@@ -2,4 +2,3 @@ html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden
 body.virtual-landscape-left #wheel{position:fixed;transform-origin:top left;transform:rotate(90deg)}
 #exit-screen[hidden]{display:none}#exit-screen{position:fixed;inset:0;z-index:10;display:grid;place-items:center;text-align:center;background:#080f17;padding:24px;box-sizing:border-box}#exit-screen h2{font-size:24px;margin:0 0 12px}#exit-screen p{line-height:1.6;color:#b9c9d9;max-width:30em}#exit-reopen{margin-top:18px;padding:12px 24px;border:0;border-radius:9px;color:#06382c;background:#63d9ac}
 
-body.virtual-landscape-left #exit-screen{inset:auto;width:var(--wheel-landscape-width);height:100vw;left:100vw;top:0;transform-origin:top left;transform:rotate(90deg)}
