@@ -151,6 +151,8 @@ class Steering {
   constructor(options) {
     this.options = options
     this.last = null
+    this.flatSince = null
+    this.weakSince = null
     this.resetGyro()
     this.rawWrapped = null
     this.wrapped = null
@@ -221,6 +223,19 @@ class Steering {
     }, now)
   }
 
+  weakReference(vector, now, dt) {
+    // A single XY dip can be caused by hand motion. Require sustained
+    // gravity along the screen normal before discarding the wheel zero.
+    const flat = Math.hypot(vector[0], vector[1]) < 0.25 * GRAVITY &&
+      Math.abs(Math.abs(vector[2]) / GRAVITY - 1) < 0.12
+    if (this.weakSince === null) this.weakSince = now
+    if (!flat) this.flatSince = null
+    else if (this.flatSince === null || dt > 0.25) this.flatSince = now
+    this.gravityStableSince = this.gravityStableBearing = null
+    if (flat && now - this.flatSince >= 300) this.resetGravityReference()
+    if (now - this.weakSince >= 100 || dt > 0.1) this.valid = false
+  }
+
   reference(sample, now) {
     // The native bridge can deliver multiple callbacks in the same JS clock tick.
     if (this.last !== null && now <= this.last) return
@@ -243,13 +258,16 @@ class Steering {
     this.last = now
     const minPlane = (this.options.sensor === 'orientation' ? ORIENTATION_MIN_PLANE_G : GRAVITY_MIN_PLANE_G) * GRAVITY
     if (vector.some(value => !Number.isFinite(value)) || Math.hypot(vector[0], vector[1]) < minPlane) {
-      if (this.options.sensor !== 'orientation') this.resetGravityReference()
+      if (this.options.sensor !== 'orientation') return this.weakReference(vector, now, dt)
       this.valid = false
       this.vector = null
       this.rawWrapped = null
       this.wrapped = null
       return
     }
+    if (this.options.sensor !== 'orientation' && this.options.legacy && Math.abs(vector[2]) >= 9.8)
+      return this.weakReference(vector, now, dt)
+    this.weakSince = this.flatSince = null
     const raw = Math.atan2(vector[1], vector[0]) * DEGREES
     const rawDelta = this.rawWrapped === null ? Infinity : Math.abs((raw - this.rawWrapped + 540) % 360 - 180)
     this.rawWrapped = raw
@@ -259,10 +277,12 @@ class Steering {
     const filterSeconds = accelOnly && gravityLike ? ACCEL_FAST_FILTER_SECONDS : ACCEL_FILTER_SECONDS
     const alpha = this.vector && dt > 0 && dt <= 0.5 ? dt / (filterSeconds + dt) : 1
     this.vector = vector.map((value, i) => this.vector ? this.vector[i] + alpha * (value - this.vector[i]) : value)
+    // During fast turns opposite samples can cancel in the low-pass filter.
+    if (this.options.sensor !== 'orientation' && Math.hypot(this.vector[0], this.vector[1]) < minPlane)
+      this.vector = vector
     const [x, y, z] = this.vector
     this.valid = Math.hypot(x, y) >= minPlane
     if (!this.valid) {
-      if (this.options.sensor !== 'orientation') this.resetGravityReference()
       this.wrapped = null
       return
     }
@@ -270,7 +290,6 @@ class Steering {
     if (this.options.legacy && this.options.sensor !== 'orientation') {
       const denominator = Math.sqrt(Math.max(0, 9.8 * 9.8 - z * z))
       if (denominator < 1e-6) {
-        this.resetGravityReference()
         this.valid = false
         this.wrapped = null
         return
@@ -380,7 +399,7 @@ class Steering {
   }
 
   ready(now) {
-    return this.valid && this.fresh(now)
+    return this.valid && this.fresh(now) && (this.weakSince === null || now - this.weakSince < 100)
   }
 
   zero() {
