@@ -7,7 +7,7 @@
   const input = document.getElementById('bridge-url')
   const hint = document.getElementById('bridge-hint')
   const toast = document.getElementById('toast')
-  const callbacks = { accelerometer: new Set(), gyroscope: new Set(), orientation: new Set() }
+  const callbacks = { orientation: new Set() }
   const listeners = { start: [], move: [], end: [], cancel: [], hide: [], show: [], resize: [] }
   const permissionPromises = {}
   let toastTimer
@@ -96,7 +96,7 @@
   async function sensorPermission(type) {
     if (!isSecureContext) throw Error('传感器需要 HTTPS')
     if (!permissionPromises[type]) {
-      const Device = type === 'orientation' ? window.DeviceOrientationEvent : window.DeviceMotionEvent
+      const Device = window.DeviceOrientationEvent
       if (!Device) throw Error('此浏览器没有运动传感器')
       permissionPromises[type] = typeof Device.requestPermission === 'function'
         ? Device.requestPermission().then(value => { if (value !== 'granted') throw Error('未授权运动传感器') })
@@ -109,18 +109,6 @@
       .catch(error => { permissionPromises[type] = null; options.fail && options.fail({ errMsg: String(error.message || error) }); report(String(error.message || error)) })
   }
   function stop(options) { options.success && options.success({ errMsg: 'sensor:ok' }) }
-  addEventListener('devicemotion', event => {
-    const gravity = event.accelerationIncludingGravity
-    if (gravity && [gravity.x, gravity.y, gravity.z].every(Number.isFinite)) {
-      // iOS reports m/s²; WeChat's original input uses g and the opposite sign.
-      const data = { x: -gravity.x / 9.80665, y: -gravity.y / 9.80665, z: -gravity.z / 9.80665 }
-      callbacks.accelerometer.forEach(fn => fn(data))
-    }
-    const rate = event.rotationRate
-    if (rate && [rate.alpha, rate.beta, rate.gamma].every(Number.isFinite)) {
-      callbacks.gyroscope.forEach(fn => fn({ x: rate.beta * Math.PI / 180, y: rate.gamma * Math.PI / 180, z: rate.alpha * Math.PI / 180 }))
-    }
-  })
   addEventListener('deviceorientation', event => {
     if (Number.isFinite(event.beta) && Number.isFinite(event.gamma)) {
       callbacks.orientation.forEach(fn => fn({ beta: event.beta, gamma: event.gamma }))
@@ -173,11 +161,7 @@
     onTouchEnd: fn => listeners.end.push(fn), onTouchCancel: fn => listeners.cancel.push(fn),
     onHide: fn => listeners.hide.push(fn), onShow: fn => listeners.show.push(fn),
     onWindowResize: fn => listeners.resize.push(fn),
-    startAccelerometer: options => start('motion', options), stopAccelerometer: stop,
-    startGyroscope: options => start('motion', options), stopGyroscope: stop,
     startDeviceMotionListening: options => start('orientation', options), stopDeviceMotionListening: stop,
-    onAccelerometerChange: fn => callbacks.accelerometer.add(fn), offAccelerometerChange: fn => callbacks.accelerometer.delete(fn),
-    onGyroscopeChange: fn => callbacks.gyroscope.add(fn), offGyroscopeChange: fn => callbacks.gyroscope.delete(fn),
     onDeviceMotionChange: fn => callbacks.orientation.add(fn), offDeviceMotionChange: fn => callbacks.orientation.delete(fn),
     onKeyboardConfirm: fn => { api.keyboardConfirm = fn }, onKeyboardComplete: fn => { api.keyboardComplete = fn },
     offKeyboardConfirm: () => { api.keyboardConfirm = null }, offKeyboardComplete: () => { api.keyboardComplete = null },

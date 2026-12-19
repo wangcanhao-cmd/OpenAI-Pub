@@ -10,9 +10,9 @@ const CONTROLS = {
 }
 const DEFAULTS = {
   transport: 'UDP', address: '', port: 5051, udpLocalAddress: '', language: 'auto', compact: true, ackHz: 0,
-  legacy: false, period: 10, sendMode: 'stream', window: 4, sensor: 'fusion', sampling: 'game',
+  period: 10, sendMode: 'stream', window: 4,
   range: 900, reverse: false, vibration: true, ffbRatio: 300, ffbThreshold: 20, pedalMode: 2, step: 300,
-  orientationUnit: 'deg', showEndpointStatus: true, showErrors: true, showMetrics: true
+  showEndpointStatus: true, showErrors: true, showMetrics: true
 }
 
 function load(api) {
@@ -22,10 +22,7 @@ function load(api) {
   options.layout = options.layout && typeof options.layout === 'object' ? options.layout : {}
   options.endpoints = options.endpoints && typeof options.endpoints === 'object' ? options.endpoints : {}
   options.endpoints[options.transport] = { address: options.address, port: options.port }
-  if (options.sensor === 'legacy') {
-    options.sensor = 'fusion'
-    options.legacy = true
-  }
+  for (const key of ['sensor', 'sampling', 'legacy', 'orientationUnit']) delete options[key]
   return options
 }
 

@@ -9,8 +9,8 @@ const CONTROL_AREA = { x: 15, y: 116, w: 730, h: 235 }
 const VERSION = '7.0.2.21'
 const BACK = { x: 546, y: 12 }
 const SENSOR_WAIT_MS = 900
-const SLOW_ACCEL_GAP_MS = 120
-const SLOW_ACCEL_SAMPLES = 3
+const SLOW_ORIENTATION_GAP_MS = 120
+const SLOW_ORIENTATION_SAMPLES = 3
 const RESUME_GAP_MS = 800
 const SETTINGS = { x: 0, y: 54, w: WIDTH, h: 259 }
 const ABOUT = { x: 0, y: 54, w: WIDTH, h: 306 }
@@ -286,14 +286,6 @@ class Game {
     }
   }
 
-  sensorInterval() {
-    return ['game', 'ui', 'normal'].includes(this.options.sampling) ? this.options.sampling : 'game'
-  }
-
-  wantsGyro() {
-    return this.options.sensor === 'fusion' && !this.options.legacy
-  }
-
   sensorStale(sensors, now) {
     const last = sensors.lastReference == null ? sensors.startedAt : sensors.lastReference
     return now - last >= SENSOR_WAIT_MS
@@ -310,19 +302,9 @@ class Game {
   startSensors() {
     if (!this.active || this.page !== 'drive' || this.sensorShutdown) return
     if (this.steering) return
-    const interval = this.sensorInterval()
-    const kind = this.options.sensor === 'orientation' ? 'DeviceMotion' : 'Accelerometer'
-    const gyro = Boolean(this.wantsGyro() && this.api.startGyroscope && this.api.onGyroscopeChange)
-    if (this.sensors && (this.sensors.interval !== interval || this.sensors.kind !== kind || this.sensors.gyro !== gyro)) {
-      this.stopSensors()
-      return
-    }
     const now = Date.now()
     const sensors = this.sensors || {
       id: (this.sensorStartCount || 0) + 1,
-      interval,
-      kind,
-      gyro,
       startedAt: now,
       channels: [],
       slowSamples: 0
@@ -341,26 +323,19 @@ class Game {
     if (reused) return
     this.sensorStartCount = sensors.id
 
-    this.openSensor(sensors, kind, sample => {
-      if (!sample || !(kind === 'DeviceMotion' ?
-        [sample.beta, sample.gamma] : [sample.x, sample.y, sample.z]).every(Number.isFinite)) return
+    this.openSensor(sensors, 'DeviceMotion', sample => {
+      if (!sample || ![sample.beta, sample.gamma].every(Number.isFinite)) return
       const now = Date.now()
       const previous = sensors.lastReference
       if (previous != null && now <= previous) return
       if (previous != null) {
-        sensors.slowSamples = now - previous >= SLOW_ACCEL_GAP_MS ? sensors.slowSamples + 1 : 0
+        sensors.slowSamples = now - previous >= SLOW_ORIENTATION_GAP_MS ? sensors.slowSamples + 1 : 0
       }
       sensors.lastReference = now
       if (!this.steering) return
-      if (kind === 'DeviceMotion') this.steering.orientation(sample, now)
-      else this.steering.reference(sample, now)
+      this.steering.orientation(sample, now)
       if (this.connected && !this.steering.valid) this.session.fail('sensorLost')
     })
-    if (sensors.gyro) {
-      this.openSensor(sensors, 'Gyroscope', sample => {
-        if (this.steering && sample) this.steering.gyro(sample, Date.now())
-      })
-    }
   }
 
   sensorCall(method, options = {}) {
@@ -399,7 +374,7 @@ class Game {
       let result = { ok: false, error: on + ' unavailable' }
       if (typeof api[on] === 'function') {
         channel.requested = typeof api[start] === 'function'
-        result = await this.sensorCall(start, { interval: sensors.interval })
+        result = await this.sensorCall(start)
       }
       if (this.sensors === sensors) {
         try {
@@ -426,7 +401,7 @@ class Game {
       }
       channel.state = result.ok ? 'OK' : channel.received && !channel.listenFailed ? 'FALLBACK' : 'FAIL'
       channel.error = result.error
-      if (result.error) console.warn('[WheelSimu sensor]', sensors.id, sensors.interval, type, result.error)
+      if (result.error) console.warn('[WheelSimu sensor]', sensors.id, type, result.error)
     })()
   }
 
@@ -848,14 +823,14 @@ class Game {
     this.label(this.tr('设置', 'Settings'), 22, 26, 22)
     this.back()
     const peerHeight = Math.max(this.options.transport === 'UDP' ? 4 : 3, this.peers.length) * 38
-    const contentHeight = 813 + peerHeight
+    const contentHeight = 737 + peerHeight
     this.scrollContent(SETTINGS, contentHeight, top => {
       this.row(this.tr('语言', 'Language'), 'language',
         [['auto', this.tr('跟随系统', 'System')], ['zh', '中文'], ['en', 'English']], top)
       this.connectionSettings(top + 47)
       this.visibilitySettings(top + 92 + peerHeight)
       this.timingSettings(top + 300 + peerHeight)
-      this.controlSettings(top + 606 + peerHeight)
+      this.controlSettings(top + 530 + peerHeight)
     })
     this.button(this.tr('保存设置', 'Save settings'), 22, 319, 151, 33, () => {
       this.persist()
@@ -928,25 +903,19 @@ class Game {
   }
 
   timingSettings(y) {
-    this.row(this.tr('转向传感器', 'Steering sensor'), 'sensor',
-      [['fusion', this.tr('陀螺仪融合', 'Gyro fusion')], ['accel', this.tr('加速度计', 'Accel')],
-        ['orientation', this.tr('方向传感器', 'Orientation')]], y)
-    this.row(this.tr('传感器刷新', 'Sensor cadence'), 'sampling',
-      [['game', this.tr('快速', 'Game')], ['ui', this.tr('标准', 'UI')], ['normal', this.tr('省电', 'Normal')]], y + 38)
-    this.label(this.tr('发包目标 ', 'TX target ') + this.options.period + ' ms', 22, y + 85, 16)
-    this.label(this.tr('传感器采样独立', 'Sensor sampling is separate'), 22, y + 104, 12, COLORS.muted)
-    this.slider(214, y + 76, 520, 32)
+    this.label(this.tr('发包目标 ', 'TX target ') + this.options.period + ' ms', 22, y + 9, 16)
+    this.slider(214, y, 520, 32)
     this.row(this.tr('发送模式', 'Send mode'), 'sendMode',
-      [['stream', this.tr('连续', 'Continuous')], ['stop', this.tr('停等', 'Stop-and-wait')], ['window', this.tr('窗口', 'Window')]], y + 114)
-    if (this.options.sendMode === 'window') this.row(this.tr('窗口大小', 'Window size'), 'window', [2, 4, 8, 16].map(n => [n]), y + 152)
+      [['stream', this.tr('连续', 'Continuous')], ['stop', this.tr('停等', 'Stop-and-wait')], ['window', this.tr('窗口', 'Window')]], y + 38)
+    if (this.options.sendMode === 'window') this.row(this.tr('窗口大小', 'Window size'), 'window', [2, 4, 8, 16].map(n => [n]), y + 76)
     this.row(this.tr('回执格式', 'ACK format'), 'compact',
-      [[true, this.tr('紧凑', 'Compact')], [false, this.tr('传统 64 B', 'Legacy 64 B')]], y + 190)
+      [[true, this.tr('紧凑', 'Compact')], [false, this.tr('传统 64 B', 'Legacy 64 B')]], y + 114)
     if (this.options.compact && this.options.sendMode === 'stream') {
       this.row(this.tr('回执上限（Hz）', 'ACK limit (Hz)'), 'ackHz',
-        [[0, this.tr('逐帧', 'Per frame')], [5], [10], [20], [25], [50], [100]], y + 228)
+        [[0, this.tr('逐帧', 'Per frame')], [5], [10], [20], [25], [50], [100]], y + 152)
     }
     this.label(this.tr('当前回执', 'Effective ACK') + '  ' + (effectiveAckHz(this.options) || this.tr('逐帧', 'Per frame')),
-      22, y + 277, 14, COLORS.muted)
+      22, y + 201, 14, COLORS.muted)
   }
 
   slider(x, y, w, h) {
@@ -970,11 +939,8 @@ class Game {
     this.row(this.tr('总转向范围', 'Steering range'), 'range', [180, 270, 360, 540, 900, 1080, 1800].map(n => [n, n + '°']), y)
     const flip = (key, label, x, width) => this.button(label, x, y + 42, width, 34,
       () => this.choose(key, !this.options[key]), this.options[key])
-    flip('legacy', this.tr('旧 asin 对照', 'Legacy asin'), 22, 157)
-    flip('reverse', this.tr('反转方向', 'Reverse steering'), 188, 157)
-    flip('vibration', this.tr('震动反馈', 'Vibration'), 354, 157)
-    this.button(this.tr('方向单位 ', 'Orientation units ') + (this.options.orientationUnit === 'rad' ? 'rad' : '°'),
-      520, y + 42, 214, 34, () => this.choose('orientationUnit', this.options.orientationUnit === 'rad' ? 'deg' : 'rad'))
+    flip('reverse', this.tr('反转方向', 'Reverse steering'), 22, 351)
+    flip('vibration', this.tr('震动反馈', 'Vibration'), 383, 351)
     this.row(this.tr('踏板模式', 'Pedal mode'), 'pedalMode', [[2, this.tr('线性', 'Linear')], [1, this.tr('按键', 'Button')]], y + 84)
     const fields = [
       ['step', this.tr('按钮步进 TS', 'Button step TS'), 1, 10000],
@@ -1003,19 +969,16 @@ class Game {
     this.label(angle, WIDTH / 2, 33, 28, COLORS.text, 'center')
     const sensors = this.sensors
     const shutdown = this.sensorShutdown
-    const slow = sensors && sensors.interval !== 'normal' && sensors.slowSamples >= SLOW_ACCEL_SAMPLES
-    const sensorName = this.options.sensor === 'orientation' ?
-      ['方向传感器', 'Orientation sensor'] : ['加速度计', 'Accelerometer']
+    const slow = sensors && sensors.slowSamples >= SLOW_ORIENTATION_SAMPLES
+    const sensorName = ['方向传感器', 'Orientation sensor']
     const status = shutdown ? (shutdown.error || now - shutdown.startedAt >= SENSOR_WAIT_MS ?
       ['传感器停止未确认，请关闭并重开小游戏', 'Sensor stop unconfirmed. Reopen the game'] :
       ['正在清理上次传感器…', 'Stopping previous sensors…']) :
       sensors && sensors.channels[0].error && !sensors.channels[0].received ? (sensors.channels[0].listenFailed ?
         [sensorName[0] + '监听注册失败', sensorName[1] + ' listener registration failed'] :
         [sensorName[0] + '启动报错，等待回调', sensorName[1] + ' start error. Waiting for data']) :
-      this.options.sensor === 'orientation' && steering && steering.orientationError === 'range' ?
-        ['方向读数超出单位范围，请在设置中切换单位', 'Orientation values out of range. Change units in Settings'] :
-      this.options.sensor !== 'orientation' && steering && steering.gravityPending && steering.fresh(now) ?
-        ['请立起手机并保持片刻，自动回正', 'Hold the phone upright briefly to recenter'] :
+      steering && steering.orientationError === 'range' ?
+        ['方向读数超出范围', 'Orientation values out of range'] :
       !steering || !steering.fresh(now) ? (sensors && now - sensors.enteredAt >= SENSOR_WAIT_MS &&
         (!sensors.lastReference || now - sensors.lastReference > 500) ?
         ['未收到' + sensorName[0] + '数据', 'No ' + sensorName[1] + ' data'] :
@@ -1029,9 +992,7 @@ class Game {
         ['请立起手机', 'Hold the phone upright'])
     const metrics = this.session ? this.session.ledger.snapshot(now) :
       { txHz: 0, ackHz: 0, rtt: null, expired: 0, skipped: 0, inFlight: 0 }
-    const gyroFresh = steering && steering.usingGyro(now)
-    const source = this.options.sensor === 'orientation' ? this.tr('方向', 'Orientation') :
-      this.options.legacy ? 'Legacy asin' : gyroFresh ? this.tr('融合', 'Fusion') : this.tr('加速度计', 'Accel')
+    const source = this.tr('方向', 'Orientation')
     const hz = steering && steering.last !== null && now - steering.last <= 500 ? Math.round(steering.sampleHz) : 0
     const errorDetail = shutdown ? shutdown.error : sensors && sensors.channels.map(channel => channel.error).filter(Boolean).join(' / ')
     if (this.options.showEndpointStatus) {
@@ -1039,22 +1000,16 @@ class Game {
         this.tr('未设置电脑 IP', 'No PC IP set')
       this.clippedLabel(endpoint, 145, 26, 12, 187, COLORS.text)
       const channelState = sensors ? sensors.channels.map(channel =>
-        (channel.type === 'Accelerometer' ? 'ACC ' : channel.type === 'DeviceMotion' ? 'ORI ' : 'GYR ') +
+        'ORI ' +
         (channel.state === '…' && now - sensors.startedAt >= SENSOR_WAIT_MS ? 'WAIT' : channel.state)).join(' · ') : ''
-      const compactStatus = this.options.sensor !== 'orientation' && steering && steering.gravityPending && steering.fresh(now) ?
-        this.tr('ACC 稳定后自动回正…', 'ACC settling; recentering…') :
-        channelState ? '#' + sensors.id + ' ' + sensors.interval + ' ' + channelState + (slow ? ' · SLOW' : '') : this.tr(...status)
+      const compactStatus = channelState ? '#' + sensors.id + ' ' + channelState + (slow ? ' · SLOW' : '') : this.tr(...status)
       this.clippedLabel(compactStatus,
         145, 44, 12, 187, channelState ? COLORS.muted : COLORS.text)
     }
     if (this.options.showMetrics) {
       this.label('FPS', 612, 25, 12, COLORS.muted)
       this.label(String(this.driveFps), 660, 25, 13, COLORS.text, 'right')
-      this.label('GYR', 679, 25, 12, COLORS.muted)
-      const gyroHz = steering && steering.lastGyro !== null && now - steering.lastGyro < 120 ? steering.gyroHz : 0
-      this.label(String(Math.round(gyroHz)), 731, 25, 13, COLORS.text, 'right')
-      this.label('Hz', 735, 25, 11, COLORS.muted)
-      const gap = steering && steering.accelGap(now)
+      const gap = steering && steering.sampleGapMs(now)
       this.label(this.tr('采样', 'Sample'), 612, 46, 11, COLORS.muted)
       this.label(gap == null ? '—' : String(Math.min(999, Math.round(gap))), 660, 46, 12, COLORS.text, 'right')
       this.label(this.tr('绘制', 'Frame'), 679, 46, 11, COLORS.muted)
@@ -1070,10 +1025,9 @@ class Game {
         this.label(value === null ? '—' : String(Math.round(value)), x + (name === 'Sensor' ? 76 : 61), 74, 14, COLORS.text, 'right')
         this.label(unit, x + (name === 'Sensor' ? 82 : 67), 74, 13, COLORS.muted)
       }
-      if (this.options.sensor === 'orientation' && steering && steering.orientationRaw) {
+      if (steering && steering.orientationRaw) {
         const { beta, gamma } = steering.orientationRaw
-        this.clippedLabel('β ' + beta.toFixed(2) + '  γ ' + gamma.toFixed(2) +
-          (this.options.orientationUnit === 'rad' ? ' rad' : ' °'), 22, 94, 11, 215, COLORS.muted)
+        this.clippedLabel('β ' + beta.toFixed(2) + '  γ ' + gamma.toFixed(2) + ' °', 22, 94, 11, 215, COLORS.muted)
       }
       if (this.session) {
         const counts = 'ACK ' + metrics.ack + '/' + metrics.sent + ' · ' + this.tr('在途 ', 'Pending ') + metrics.inFlight +
@@ -1142,7 +1096,7 @@ class Game {
       if (hasPercent) this.label(Math.round(amount) + '%', x + w / 2, y + h / 2 + 13, 21, COLORS.text, 'center')
       ctx.globalAlpha = 1
       const click = !editing && id === 'zero' ? () => {
-        if (this.steering && (this.steering.ready(Date.now()) || this.steering.gravityPending)) this.steering.zero()
+        if (this.steering && this.steering.ready(Date.now())) this.steering.zero()
       } : null
       const action = { ...control, control: id, click }
       if (!editing) {
