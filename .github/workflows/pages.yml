@@ -9,6 +9,7 @@ on:
       - "study-mississippi/**"
       - "airtag-map-demo/**"
       - "wheelsimu/**"
+      - "statetrail/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -47,6 +48,8 @@ jobs:
           cp -R airtag-map-demo/. _site/airtag-map-demo/
           mkdir -p _site/wheelsimu
           cp -R wheelsimu/. _site/wheelsimu/
+          mkdir -p _site/statetrail
+          cp -R statetrail/. _site/statetrail/
 
       - name: Upload site
         uses: actions/upload-pages-artifact@v4
