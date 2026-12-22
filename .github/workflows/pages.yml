@@ -10,6 +10,7 @@ on:
       - "airtag-map-demo/**"
       - "wheelsimu/**"
       - "statetrail/**"
+      - "stzb-card-finder/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -49,7 +50,9 @@ jobs:
           mkdir -p _site/wheelsimu
           cp -R wheelsimu/. _site/wheelsimu/
           mkdir -p _site/statetrail
+          mkdir -p _site/stzb-card-finder
           cp -R statetrail/. _site/statetrail/
+          cp -R stzb-card-finder/. _site/stzb-card-finder/
 
       - name: Upload site
         uses: actions/upload-pages-artifact@v4
