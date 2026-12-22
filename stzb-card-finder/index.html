@@ -1,0 +1,49 @@
+<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>率土之滨 · 战法反查</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f3ed;color:#203932;font:15px/1.65 system-ui,sans-serif}main,header>div{width:min(1080px,93%);margin:auto}header{background:linear-gradient(115deg,#112f2d,#20534b);color:white;border-top:4px solid #cba567;padding:25px 0 54px}h1{font: bold 32px serif;letter-spacing:3px;margin:8px 0}small,footer{color:#61716c;font-size:13px}header small{color:#efd19b;letter-spacing:2px}header span{color:#c6ded5}section,article,dialog{background:#fffefa;border:1px solid #dedfd6;border-radius:15px;padding:18px}section{margin-top:-35px;box-shadow:0 7px 25px #122b2410}input,select,button{font:inherit;border:1px solid #d9ded7;border-radius:8px;padding:7px 12px;background:white;color:inherit;min-width:0}button,select,summary{cursor:pointer}button:hover,select:hover{border-color:#317463}.on,#reset{background:#19554b;color:white;border-color:#19554b}.row,nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}input{flex:1;padding:11px;font-size:16px}#tags{margin:13px 0}#tags button{font-size:14px;padding:4px 10px;border-radius:20px}nav{margin:20px 0 12px}nav button{background:transparent;border:0;font-weight:bold}#grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}article{display:flex;flex-direction:column;gap:9px}strong{font:bold 22px serif}i{font: bold 19px Georgia;background:#f5ead4;color:#92611e;border-radius:6px;padding:4px 9px}em{font-style:normal;font-size:13px;color:#196257;background:#e6f2eb;padding:2px 7px;border-radius:5px}b{color:#99522b}p{margin:0}.origin{border-top:1px solid #eaeae1;padding-top:9px;margin-top:auto;font-size:14px}.link{border:0;color:#166456;padding:2px 4px;background:none;text-decoration:underline;text-underline-offset:3px}#more{display:block;margin:20px auto}footer{margin:24px 0 50px}dialog{width:min(94%,600px);color:inherit}dialog::backdrop{background:#112b28aa}table{width:100%;text-align:center;font-size:14px;background:#f3f5f0}details{margin:10px 0}#info p{margin:10px 0}a{color:#196257}mark{background:#ffe19b}#count{margin-left:auto} @media(max-width:720px){#grid{grid-template-columns:1fr}section,article{padding:13px}nav{gap:3px}nav button,select{padding:6px 8px;font-size:14px}#count{width:100%;margin-top:5px}h1{font-size:27px}}
+</style>
+<header><div><small>率土之滨　/　模拟器图鉴</small><h1>战法反查</h1><span>394 张武将卡　·　641 种战法　·　206 种可拆解</span></div></header>
+<main><div id="notice" style="background:white;padding:14px;margin-bottom:45px">正在载入武将和战法…</div><section><div class=row><input id=q type=search enterkeyhint="search" placeholder="搜效果、武将、战法，空格组合" aria-label=搜索><button id=go>查询</button><button id=reset>重置</button></div>
+<div class=row id=tags></div><div class=row id=filters><select id=effect aria-label=效果></select><select id=kind aria-label=类型></select><select id=grade aria-label=品质></select><select id=mode><option>同时满足</option><option>满足任一</option></select><select id=scope><option>综合搜索</option><option>仅效果标签</option><option>仅自带武将</option><option>仅拆解来源</option></select></div>
+<small>快捷效果可多选。快捷键按图鉴标签筛选，降属性含攻防谋速。综合搜索含战法原文，可能命中免疫、解除或触发条件。要排除这些文字匹配，可选「仅效果标签」。</small></section>
+<nav aria-live="polite" id=tabs></nav><div id=grid></div><button style="display:none" id=more>加载更多</button>
+<footer>数据取自模拟器 r2 锁定的 <a href="https://github.com/ybytlai78-dev/stzb-battle-sim/tree/55cb845763ee271ab152083994bf9bbc4d3f698e/scripts">上游图鉴 55cb845</a>（hero_extra / skill_extra）。按战法 ID 合并重复记录。图鉴收录范围大于可上阵范围，数值为图鉴描述，未模拟修复补丁或国际服赛季差异。拆解只采用拆解栏，研究材料不计。游戏资料归网易所有，仅供个人查阅。</footer></main>
+<dialog id=box><button style="float:right" id="closeBox">关闭</button><div id=info></div></dialog>
+<script>(async()=>{
+const ver='55cb845763ee271ab152083994bf9bbc4d3f698e';
+async function read(name){
+const path='scripts/'+name+'_extra.json',key=ver+path;
+try{const cached=localStorage.getItem(key);if(cached)return JSON.parse(cached)}catch{}
+return Promise.any(['https://raw.githubusercontent.com/ybytlai78-dev/stzb-battle-sim/'+ver+'/','https://cdn.jsdelivr.net/gh/ybytlai78-dev/stzb-battle-sim@'+ver+'/'].map(async root=>{
+const res=await fetch(root+path,{signal:AbortSignal.timeout(18000)});if(!res.ok)throw Error();
+const raw=await res.text(),data=JSON.parse(raw);if(!Array.isArray(data)||data.length<390)throw Error();
+try{localStorage.setItem(key,raw)}catch{}return data
+}))
+}
+const [h,skills]=await Promise.all([read('hero'),read('skill')]);
+const db=[...new Map(skills.map(x=>[x.id,x])).values()].map(x=>({i:x.id,n:x.name,t:x.type,g:x.zfQuality,e:x.effect||'',d:x.desc,l:x['desc(level1)'],r:x.distance,p:x.probability,b:x.soldierType,o:x.targetShow,s:x.dismantling||'',w:x.studyDesc=='无'?'':x.studyDesc,h:h.filter(y=>y.methodId==x.id).map(y=>[y.name,y.country,y.type,y.id,y.cost,y.distance,1+parseInt(y.quality),y.type_availible,...['attack','def','ruse','speed','siege','attGrow','defGrow','ruseGrow','speedGrow','siegeGrow'].map(k=>y[k])])}));
+const $=id=>document.getElementById(id),q=$('q'),pick=new Set,labels=['全部','武将自带','可拆解','兑换等','来源未标'],short=['混乱','犹豫','怯战','降属性','降速','减伤','增伤','回血','解控','禁疗','先手','连击','分兵','规避','洞察','援护'];
+const alias={降速度:/速度属性降低/,降攻击:/攻击属性降低/,降防御:/防御属性降低/,降谋略:/谋略属性降低/,降属性:/(攻击|防御|谋略|速度)属性降低/,降速:/速度属性降低/,减速:/速度属性降低/,降防:/防御属性降低/,降攻:/攻击属性降低/,降谋:/谋略属性降低/,减伤:/受到.*伤害降低/,增伤:/^(?!受到).*伤害提[高升]/,回血:/^(恢复|急救|休整|持续型急救|攻心)$/,治疗:/恢复|休整|急救/,解控:/镇静|移除有害|移除负面/,禁疗:/不可回复兵力|围困/,封普攻:/^怯战/,封主动:/^犹豫/};
+const hero=h=>h[1]+'·'+(h[3]>=102000?'SP':'')+h[0]+'·'+h[2],src=x=>x.s.replaceAll('】【','】 【'),norm=s=>s.toLowerCase().replace(/[·【】\s]/g,''),fx=(x,k)=>x.tags.some(t=>alias[k]?alias[k].test(t):t===k||t===k+'(预备)');
+for(let x of db){x.tags=x.e.split(';').filter(Boolean);x.hn=x.h.map(hero).join(' ');x.sn=x.s.replace(/【(.)·([^·】]+)·(.)·SP】/g,'【$1·SP$2·$3】');x.cat=[true,!!x.h.length,!!x.s,!x.s&&!!x.w,!x.h.length&&!x.w&&!x.s];x.all=norm([x.n,x.hn,x.s,x.sn,x.d,x.e,x.o,x.i].join('|'))}
+function fill(id,title,a){$(id).innerHTML=[title,...a].map(k=>'<option>'+k+'</option>').join('')}
+fill('effect','更多效果',[...new Set(db.flatMap(x=>x.tags))].sort((a,b)=>a.localeCompare(b,'zh')));$('effect').style.maxWidth='145px';fill('kind','全部类型',['主动','指挥','被动','追击']);fill('grade','全部品质',[...'SABCD']);
+let tab=0,limit=20,rows=[];
+function render(){limit=20;let words=q.value.trim().split(/\s+/).filter(Boolean),sc=$('scope').selectedIndex;
+let list=db.filter(x=>sc===2?x.h.length:sc===3?x.s:true).filter(x=>['kind','grade'].every((k,j)=>!$(k).selectedIndex||$(k).value===[x.t,x.g][j])).filter(x=>{
+let checks=[...pick].map(k=>fx(x,k));if($('effect').selectedIndex)checks.push(x.tags.includes($('effect').value));
+for(let k of words)checks.push(sc===1?fx(x,k):sc===2?norm(x.hn).includes(norm(k)):sc===3?norm(x.sn+'|'+x.s).includes(norm(k)):fx(x,k)||x.all.includes(norm(k)));
+return !checks.length||($('mode').selectedIndex?checks.some(Boolean):checks.every(Boolean))});
+rows=list.filter(x=>x.cat[tab]).sort((a,b)=>score(b)-score(a));function score(x){return 10*(x.n===q.value)+words.filter(k=>fx(x,k)||x.hn.includes(k)||x.s.includes(k)).length}
+$('tags').innerHTML=short.map(k=>'<button class="'+(pick.has(k)?'on':'')+'">'+k+'</button>').join('');
+$('tabs').innerHTML=labels.map((k,i)=>'<button data-tab="'+i+'" class="'+(tab===i?'on':'')+'">'+k+' '+list.filter(x=>x.cat[i]).length+'</button>').join('')+'<small id=count>当前 '+rows.length+' 条 · 按战法计数</small>';show()}
+function origin(x){return (x.h.length?'<div>自带　'+x.h.map(h=>'<button class=link data-find="'+(h[3]>=102000?'SP':'')+h[0]+'">'+hero(h)+'</button>').join(' ')+'</div>':'')+(x.s?'<div><b>拆解</b>　'+src(x)+'</div>':x.w?'<div>获取　'+x.w+'</div>':!x.h.length?'来源未标':'')}
+function title(x){return '<div class=row><i>'+x.g+'</i><strong>'+x.n+'</strong><small>'+x.t+' · 距离 '+x.r+(x.p&&x.p!='--'?' · '+x.p:'')+'</small></div>'}
+function show(){$('grid').innerHTML=rows.slice(0,limit).map(x=>'<article>'+title(x)+'<div class=row>'+x.tags.map(t=>'<em>'+t+'</em>').join('')+'</div><p>'+x.d+'</p><div class=origin>'+origin(x)+'</div><button data-detail="'+x.i+'">查看等级、目标与武将属性</button></article>').join('')||'<article>没有符合条件的战法。可减少一个效果或重置筛选。</article>';$('more').style.display=rows.length>limit?'block':'none'}
+function detail(x){$('info').innerHTML=title(x)+'<p>'+x.o+(x.b?'　适用兵种 '+x.b:'')+'</p><p><b>满级</b>　'+x.d+'</p><p><b>初级</b>　'+(x.l||'未收录')+'</p>'+origin(x)+x.h.map(h=>'<details open><summary>'+hero(h)+'　'+h[6]+'星 · COST '+h[4]+'</summary>攻击距离 '+h[5]+'　'+(h[7]||'')+'<table><tr><th></th><th>攻击</th><th>防御</th><th>谋略</th><th>速度</th><th>攻城</th></tr>'+[8,13].map(j=>'<tr><td>'+(j==8?'初始':'成长')+'</td>'+h.slice(j,j+5).map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</table><small>武将 ID '+h[3]+'</small></details>').join('')+'<small>战法 ID '+x.i+'</small>';$('box').showModal();$('box').scrollTop=0}
+function reset(){pick.clear();q.value='';tab=0;document.querySelectorAll('select').forEach(s=>s.selectedIndex=0)}
+$('closeBox').onclick=()=>$('box').close();
+q.value=q.value||new URLSearchParams(location.search).get('q')||'';
+$('go').onclick=()=>{render();$('tabs').scrollIntoView()};q.onchange=render;q.onsearch=render;q.onkeydown=e=>{if(e.key==='Enter'){render();q.blur();$('tabs').scrollIntoView()}};
+q.oninput=()=>{tab=0;render()};$('filters').onchange=render;document.addEventListener('click',e=>{let b=e.target,k=b.textContent,d=b.dataset;if(d.detail)return detail(db.find(x=>x.i==d.detail));if(d.find){$('box').close();reset();q.value=d.find;window.scrollTo(0,0)}else if(b.id=='reset')reset();else if(d.tab!=null)tab=+d.tab;else if(b.parentNode?.id=='tags')pick.has(k)?pick.delete(k):pick.add(k);else if(b.id=='more'){limit+=30;return show()}else return;render()});render()
+;$('notice').remove()})().catch(()=>{document.getElementById('notice').innerHTML='图鉴载入失败，请检查网络。<button onclick="location.reload()">重新载入</button>'})</script></html>
