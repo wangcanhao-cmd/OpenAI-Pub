@@ -1,6 +1,5 @@
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 const percent = value => Number.isFinite(value) ? Math.round(clamp(value, 0, 100)) : 0
-const DISCOVER = 'WHEELSIMU_DISCOVER_V1'
 const NEUTRAL = Object.freeze({ angle: 0, throttle: 0, brake: 0, clutch: 0, handbrake: 0, up: false, down: false })
 
 function encode(state, sequence, options) {
@@ -63,29 +62,4 @@ class Framer {
   }
 }
 
-function ipv4(value) {
-  return typeof value === 'string' && /^\d{1,3}(\.\d{1,3}){3}$/.test(value) &&
-    value.split('.').every(part => Number(part) <= 255 && part === String(Number(part)))
-}
-
-function parseEndpoint(value, transport) {
-  const match = /^(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{1,5}))?$/.exec(String(value).trim())
-  if (!match || !ipv4(match[1]) || match[1] === '0.0.0.0' || match[1] === '255.255.255.255') return null
-  const port = match[2] === undefined ? (transport === 'TCP' ? 5050 : 5051) : Number(match[2])
-  return port >= 1 && port <= 65535 ? { address: match[1], port, transport } : null
-}
-
-function parsePeer(data, address) {
-  const text = bytesToText(data)
-  let decoded = text
-  try {
-    decoded = decodeURIComponent(Array.from(text, c => '%' + c.charCodeAt(0).toString(16).padStart(2, '0')).join(''))
-  } catch (_) {}
-  const fields = decoded.split('|')
-  if (fields.length !== 4 || fields[0] !== 'WHEELSIMU_V1' || !/^\d{1,5}$/.test(fields[2]) ||
-      (fields[3] !== 'UDP' && fields[3] !== 'TCP')) return null
-  const endpoint = parseEndpoint(address + ':' + fields[2], fields[3])
-  return endpoint && { ...endpoint, name: fields[1] }
-}
-
-module.exports = { clamp, DISCOVER, NEUTRAL, encode, effectiveAckHz, Framer, ipv4, parseEndpoint, parsePeer }
+module.exports = { clamp, NEUTRAL, encode, effectiveAckHz, Framer }

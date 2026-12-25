@@ -9,7 +9,7 @@ const CONTROLS = {
   zero: [0.43, 0.29, 0.16, 0.18]
 }
 const DEFAULTS = {
-  transport: 'UDP', address: '', port: 5051, udpLocalAddress: '', language: 'auto', compact: true, ackHz: 0,
+  language: 'auto', compact: true, ackHz: 0,
   period: 10, sendMode: 'stream', window: 4,
   range: 900, reverse: false, vibration: true, ffbRatio: 300, ffbThreshold: 20, pedalMode: 2, step: 300,
   showEndpointStatus: true, showErrors: true, showMetrics: true
@@ -20,9 +20,7 @@ function load(api) {
   try { saved = api.getStorageSync(STORAGE) } catch (_) {}
   const options = { ...DEFAULTS, ...(saved && typeof saved === 'object' ? saved : {}) }
   options.layout = options.layout && typeof options.layout === 'object' ? options.layout : {}
-  options.endpoints = options.endpoints && typeof options.endpoints === 'object' ? options.endpoints : {}
-  options.endpoints[options.transport] = { address: options.address, port: options.port }
-  for (const key of ['sensor', 'sampling', 'legacy', 'orientationUnit']) delete options[key]
+  for (const key of ['transport', 'address', 'port', 'udpLocalAddress', 'endpoints', 'sensor', 'sampling', 'legacy', 'orientationUnit']) delete options[key]
   return options
 }
 

@@ -8,21 +8,20 @@
   <meta name="apple-mobile-web-app-title" content="WheelSimu">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-android.png">
-  <link rel="stylesheet" href="web.css?v=70221-r12">
+  <link rel="stylesheet" href="web.css?v=70221-r13">
   <title>WheelSimu 7.0.2.21</title>
 </head>
 <body>
   <canvas id="wheel" aria-label="WheelSimu 控制器"></canvas>
-  <button id="bridge-button" type="button" aria-label="网页连接设置">网页连接</button>
-  <dialog id="bridge-dialog">
-    <form method="dialog">
-      <h2>连接 Windows 电脑</h2>
-      <p>先运行电脑端 WheelSimuServer 和仓库中的 Web 桥接程序，再把它显示的安全连接地址粘贴到这里。</p>
-      <label for="bridge-url">WSS 连接地址</label>
-      <input id="bridge-url" type="url" placeholder="wss://……trycloudflare.com/?token=……" autocomplete="off" spellcheck="false">
-      <p id="bridge-hint">iPhone 和电脑都需要联网。控制数据经你启动的桥接隧道转发。</p>
-      <div class="buttons"><button type="button" id="bridge-save">保存</button><button type="submit">关闭</button></div>
-    </form>
+  <button id="rtc-button" type="button">WebRTC 配对</button>
+  <dialog id="rtc-dialog" aria-labelledby="rtc-title">
+    <h2 id="rtc-title">WebRTC · 配对电脑</h2>
+    <p>连接同一局域网，打开 WheelSimuServer 的 WebRTC 窗口。两段文本仅限本次配对，请勿公开。</p>
+    <label>1　粘贴电脑文本<textarea id="pc-code" maxlength="64000" placeholder="WS1.…" autocapitalize="off" spellcheck="false"></textarea></label>
+    <button type="button" id="generate">生成手机回复</button>
+    <label id="reply-label" hidden>2　将回复发回电脑，粘贴后点「完成配对」<textarea id="reply" readonly spellcheck="false"></textarea></label>
+    <p id="rtc-hint" role="status"></p>
+    <div class="buttons"><button id="copy" hidden>复制回复</button><button id="unpair" hidden>解除配对</button><button id="dismiss">关闭</button></div>
   </dialog>
   <section id="exit-screen" hidden aria-label="控制已结束">
     <div class="exit-content">
@@ -33,7 +32,7 @@
   </section>
   <div id="toast" role="status" aria-live="polite"></div>
   <div id="safe-area" aria-hidden="true"></div>
-  <script src="app.js?v=70221-r11"></script>
-  <script src="web-adapter.js?v=70221-r11"></script>
+  <script src="app.js?v=70221-r13"></script>
+  <script src="web-adapter.js?v=70221-r13"></script>
 </body>
 </html>

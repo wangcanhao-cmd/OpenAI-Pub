@@ -2,17 +2,16 @@
 (() => {
   'use strict'
   const canvas = document.getElementById('wheel')
-  const dialog = document.getElementById('bridge-dialog')
-  const button = document.getElementById('bridge-button')
-  const input = document.getElementById('bridge-url')
-  const hint = document.getElementById('bridge-hint')
+  const el = id => document.getElementById(id)
+  const dialog = el('rtc-dialog'), button = el('rtc-button'), hint = el('rtc-hint')
+  const input = el('pc-code'), reply = el('reply')
+  try { localStorage.removeItem('wheelsimu-bridge') } catch (_) {}
   const toast = document.getElementById('toast')
   const callbacks = { orientation: new Set() }
   const listeners = { start: [], move: [], end: [], cancel: [], hide: [], show: [], resize: [] }
   const permissionPromises = {}
   let toastTimer
   let game
-  const savedBridge = () => localStorage.getItem('wheelsimu-bridge') || ''
   const getSafe = () => {
     const style = getComputedStyle(document.getElementById('safe-area'))
     const px = name => parseFloat(style.getPropertyValue('padding-' + name)) || 0
@@ -25,28 +24,107 @@
     clearTimeout(toastTimer)
     toastTimer = setTimeout(() => { toast.style.display = 'none' }, 3000)
   }
-  function openBridge() { input.value = savedBridge(); dialog.showModal(); input.focus() }
-  button.addEventListener('click', openBridge)
+const makePeer = () => new RTCPeerConnection({ iceServers: [] })
+async function localCode(pc, description) {
+  await pc.setLocalDescription(description)
+  if (pc.iceGatheringState !== 'complete') await new Promise(resolve => {
+    const finish = () => { clearTimeout(timer); pc.onicegatheringstatechange = null; resolve() }
+    const timer = setTimeout(finish, 5000)
+    pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') finish() }
+  })
+  const d = pc.localDescription
+  if (!d) throw Error('配对已取消')
+  return (d.type === 'offer' ? 'WS1.' : 'WS2.') + btoa(d.sdp)
+}
+function remoteCode(value, type) {
+  const raw = value.replace(/\s/g, '')
+  if (raw.length > 64000 || !raw.startsWith(type === 'offer' ? 'WS1.' : 'WS2.')) throw Error('请粘贴正确的配对文本')
+  const sdp = atob(raw.slice(4))
+  if (!/^m=application /m.test(sdp) || /^m=(?!application )/m.test(sdp)) throw Error('配对格式无效')
+  return { type, sdp }
+}
+  let peer, channel, active, counter = 0
+  const paired = () => channel?.readyState === 'open'
+  function updatePairing() {
+    button.textContent = paired() ? 'WebRTC ✓' : 'WebRTC 配对'
+    el('unpair').hidden = !peer
+    el('generate').disabled = !!peer
+    input.disabled = !!peer
+    el('copy').hidden = el('reply-label').hidden = !reply.value
+  }
+  function unpair(reason) {
+    const old = peer, session = active
+    active = peer = channel = null
+    if (old) old.close()
+    if (session) session.fail()
+    reply.value = input.value = ''
+    hint.textContent = reason
+    updatePairing()
+  }
+  const pair = () => { updatePairing(); if (!dialog.open) dialog.showModal() }
+  button.onclick = pair
+  el('dismiss').onclick = () => dialog.close()
+  el('unpair').onclick = () => unpair('已解除配对，请在电脑上重新生成文本。')
+  el('generate').onclick = async () => {
+    if (peer) return
+    let pc
+    try {
+      const offer = remoteCode(input.value,'offer')
+      pc = peer = makePeer()
+      updatePairing()
+      hint.textContent = '正在生成回复…'
+      pc.oniceconnectionstatechange = () => {
+        if (pc === peer && pc.iceConnectionState === 'failed') unpair('无法直连，请检查局域网权限、网络隔离和电脑防火墙后重新配对。')
+      }
+      pc.ondatachannel = e => {
+        const ch = e.channel
+        if (pc !== peer || channel || ch.label !== 'wheel-v1' || ch.ordered || ch.maxRetransmits !== 0) { ch.close(); return }
+        channel = ch
+        const ready = () => {
+          if (peer !== pc || channel !== ch) return
+          input.value = reply.value = ''
+          hint.textContent = '已配对。进入驾驶界面，点连接开始控制。'
+          updatePairing()
+        }
+        ch.onopen = ready
+        if (paired()) ready()
+        ch.onclose = ch.onerror = () => { if (pc === peer) unpair('已断开，请重新配对。') }
+        ch.onmessage = e => {
+          const s = active
+          if (pc === peer && s && typeof e.data === 'string' && e.data.startsWith(s.prefix)) s.receive(e.data.slice(s.prefix.length))
+        }
+      }
+      await pc.setRemoteDescription(offer)
+      const code = await localCode(pc, await pc.createAnswer())
+      if (pc !== peer) return
+      reply.value = code
+      hint.textContent = '请将完整回复复制给电脑。'
+      updatePairing()
+    } catch(e) {
+      if (!pc || pc === peer) unpair('配对失败，请检查电脑文本是否完整。' + e.message)
+    }
+  }
+  el('copy').onclick = async () => {
+    try { await navigator.clipboard.writeText(reply.value); hint.textContent = '已复制，请发给电脑。' }
+    catch (_) { reply.focus(); reply.select(); hint.textContent = '请手动复制已选中的文本。' }
+  }
+  function openRTC(receive, fail) {
+    if (!paired() || active) throw Error('WebRTC not ready')
+    const s = active = { prefix: (++counter) + ':', receive, fail }
+    let serial = 0
+    const send = data => {
+      if (active !== s || !paired()) throw Error('Data channel closed')
+      if (channel.bufferedAmount > 4096 && data !== 'STOP') return
+      channel.send(s.prefix + (++serial) + ':' + data)
+    }
+    return { write: send, close() {
+      if (active !== s) return
+      try { send('STOP') } catch (_) {}
+      active = null
+    } }
+  }
   document.getElementById('exit-reopen').addEventListener('click', () => {
     document.getElementById('exit-screen').hidden = true
-  })
-  document.getElementById('bridge-save').addEventListener('click', () => {
-    const value = input.value.trim()
-    let valid = !value
-    try { valid = valid || (new URL(value).protocol === 'wss:' && Boolean(new URL(value).searchParams.get('token'))) } catch (_) {}
-    if (!valid) {
-      hint.textContent = '请输入完整的 wss:// 地址，并包含 ?token=…'
-      return
-    }
-    localStorage.setItem('wheelsimu-bridge', value)
-    if (value && game) {
-      game.options.transport = 'TCP'
-      game.options.address = '127.0.0.1'
-      game.options.port = 5050
-      game.persist()
-    }
-    dialog.close()
-    report(value ? '安全连接地址已保存；进入驾驶界面后点击连接' : '连接地址已清除')
   })
   // iPhone keeps a portrait viewport under rotation lock. Present the
   // controller landscape with the phone's top edge pointing left.
@@ -134,29 +212,10 @@
     exitMiniProgram: () => {
       // Game.exit() has already disconnected the PC and stopped sensors.
       // iOS Home Screen web apps cannot programmatically terminate their window.
+      unpair('')
       document.getElementById('exit-screen').hidden = false
     },
-    createTCPSocket: () => {
-      let ws
-      const handlers = {}
-      return {
-        onMessage: fn => { handlers.message = fn }, onError: fn => { handlers.error = fn },
-        onClose: fn => { handlers.close = fn }, onConnect: fn => { handlers.connect = fn },
-        connect: () => {
-          const url = savedBridge()
-          if (!url) { openBridge(); setTimeout(() => handlers.error && handlers.error(), 0); return }
-          try {
-            ws = new WebSocket(url)
-            ws.addEventListener('open', () => handlers.connect && handlers.connect())
-            ws.addEventListener('message', event => handlers.message && handlers.message({ message: event.data }))
-            ws.addEventListener('error', () => handlers.error && handlers.error())
-            ws.addEventListener('close', () => handlers.close && handlers.close())
-          } catch (_) { setTimeout(() => handlers.error && handlers.error(), 0) }
-        },
-        write: value => { if (!ws || ws.readyState !== WebSocket.OPEN) throw Error('WebSocket closed'); ws.send(value) },
-        close: () => { if (ws) ws.close() }
-      }
-    },
+    pair, paired, openRTC,
     onTouchStart: fn => listeners.start.push(fn), onTouchMove: fn => listeners.move.push(fn),
     onTouchEnd: fn => listeners.end.push(fn), onTouchCancel: fn => listeners.cancel.push(fn),
     onHide: fn => listeners.hide.push(fn), onShow: fn => listeners.show.push(fn),
@@ -174,9 +233,6 @@
   }
   const Game = window.WheelSimuGame
   game = new Game(api)
-  if (savedBridge() && !game.options.address) {
-    game.options.transport = 'TCP'; game.options.address = '127.0.0.1'; game.options.port = 5050; game.persist()
-  }
   window.wheelSimu = game // Exposed for local diagnostics.
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.warn)
 })()

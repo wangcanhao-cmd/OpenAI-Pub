@@ -1,5 +1,5 @@
-const { clamp, NEUTRAL, parseEndpoint, effectiveAckHz, ipv4 } = require('./protocol')
-const { Session, discover } = require('./session')
+const { clamp, NEUTRAL, effectiveAckHz } = require('./protocol')
+const { Session } = require('./session')
 const Steering = require('./steering')
 const { CONTROLS, load, save } = require('./settings')
 
@@ -17,11 +17,11 @@ const ABOUT = { x: 0, y: 54, w: WIDTH, h: 306 }
 const COLORS = { background: '#080f17', header: '#111c28', panel: '#182432', text: '#f0f5fb', muted: '#b9c9d9', accent: '#63d9ac', ink: '#00382a', border: '#496680' }
 const ERRORS = {
   ackTimeout: ['服务端回执超时（1.5 秒）', 'Server ACK timed out (1.5 s)'],
-  connectTimeout: ['连接超时，请核对电脑地址、端口及局域网权限', 'Connection timed out. Check PC address, port and LAN permission'],
+  connectTimeout: ['未收到电脑回执，请检查 WebRTC 和 vJoy', 'No PC reply. Check WebRTC and vJoy'],
   sensorLost: ['转向参考无效或超时，已断开', 'Steering reference lost. Disconnected'],
   socketError: ['网络连接中断，请检查服务端和局域网权限', 'Connection interrupted. Check server and LAN permission'],
-  unsupported: ['当前微信版本不支持所选连接方式', 'This WeChat version does not support the selected transport'],
-  localIp: ['无法识别手机 IPv4，可在设置中手动输入', 'Phone IPv4 unavailable. Set it manually in Settings']
+  unsupported: ['请使用支持 WebRTC 的浏览器', 'WebRTC unavailable']
+
 }
 
 class Game {
@@ -32,7 +32,7 @@ class Game {
     this.options = load(api)
     this.page = 'home'
     this.status = null
-    this.peers = []
+
     this.inputs = {}
     this.touches = new Map()
     this.actions = []
@@ -210,36 +210,10 @@ class Game {
     if (hide) this.api.hideKeyboard({})
   }
 
-  pickEndpoint({ address, port, transport }) {
-    this.options.endpoints[transport] = { address, port }
-    Object.assign(this.options, { address, port, transport })
-    this.persist()
-    this.status = null
-  }
-
-  startScan() {
-    if (this.cancelScan) return
-    this.peers = []
-    this.status = null
-    this.cancelScan = discover(this.api, peers => {
-      this.cancelScan = null
-      this.peers = peers
-      this.peerIndex = 0
-    }, {
-      known: [this.options.address, ...Object.values(this.options.endpoints).map(endpoint => endpoint && endpoint.address)],
-      localAddress: this.options.udpLocalAddress
-    })
-  }
-
-  stopScan() {
-    if (this.cancelScan) this.cancelScan()
-    this.cancelScan = null
-  }
-
   go(page) {
     const leavingDrive = this.page === 'drive' && page !== 'drive'
     if (leavingDrive) this.disconnect()
-    this.stopScan()
+
     this.endKeyboard()
     this.release()
     if (this.page === 'edit' && this.layoutBeforeEdit) {
@@ -271,7 +245,7 @@ class Game {
     this.supportStarted = null
     this.keepScreen(false)
     this.endKeyboard()
-    this.stopScan()
+
     this.disconnect()
     this.stopSensors()
   }
@@ -284,7 +258,7 @@ class Game {
     this.disconnect()
     this.stopSensors()
     if (this.api.exitMiniProgram) {
-      this.api.exitMiniProgram({ fail: () => this.toast(this.tr('请用微信右上角关闭小游戏', 'Use WeChat’s close button to exit')) })
+      this.api.exitMiniProgram({ fail: () => this.toast(this.tr('请上滑返回主屏幕', 'Swipe up to exit')) })
     } else {
       this.toast(this.tr('请用微信右上角关闭小游戏', 'Use WeChat’s close button to exit'))
     }
@@ -441,11 +415,9 @@ class Game {
   connect() {
     if (this.session) return this.disconnect()
     if (!this.steering || !this.steering.fresh(Date.now())) return
-    const endpoint = parseEndpoint(this.options.address + ':' + this.options.port, this.options.transport)
-    if (!endpoint) {
-      this.status = ['请先在设置中输入电脑地址或搜索电脑', 'Enter a PC address or find a PC in Settings']
-      return
-    }
+    if (!this.api.paired()) return this.api.pair()
+    const endpoint = { transport: 'WebRTC' }
+
     if (!this.steering.ready(Date.now())) {
       this.status = ['请立起手机，等待传感器就绪', 'Hold the phone upright and wait for the sensor']
       return
@@ -687,10 +659,7 @@ class Game {
   }
 
   choose(key, value) {
-    if (key === 'transport' && this.options.transport !== value) {
-      const endpoint = this.options.endpoints[value] || { address: '', port: value === 'TCP' ? 5050 : 5051 }
-      return this.pickEndpoint({ ...endpoint, transport: value })
-    }
+
     this.options[key] = value
     this.persist()
   }
@@ -826,7 +795,7 @@ class Game {
   settings() {
     this.label(this.tr('设置', 'Settings'), 22, 26, 22)
     this.back()
-    const peerHeight = Math.max(this.options.transport === 'UDP' ? 4 : 3, this.peers.length) * 38
+    const peerHeight = 0
     const contentHeight = 737 + peerHeight
     this.scrollContent(SETTINGS, contentHeight, top => {
       this.row(this.tr('语言', 'Language'), 'language',
@@ -844,44 +813,8 @@ class Game {
   }
 
   connectionSettings(y) {
-    this.label(this.tr('连接方式', 'Connection'), 22, y + 14, 18)
-    this.choices('transport', [['UDP'], ['TCP']], 22, y + 34, 320)
-    this.button(this.options.address || this.tr('电脑 IPv4 地址', 'PC IPv4 address'), 22, y + 73, 320, 32, () =>
-      this.keyboard(this.options.address, value => {
-        const { transport, port } = this.options
-        const endpoint = parseEndpoint(value.includes(':') ? value : value + ':' + port, transport)
-        if (endpoint) this.pickEndpoint(endpoint)
-        else this.toast(this.tr('地址格式错误', 'Invalid IP or port'))
-      }))
-    this.button(this.tr('端口 ', 'Port ') + this.options.port, 22, y + 111, 320, 32, () => {
-      this.keyboard(String(this.options.port), value => {
-        if (/^\d{1,5}$/.test(value) && Number(value) >= 1 && Number(value) <= 65535) this.pickEndpoint({
-          ...this.options, port: Number(value)
-        })
-        else this.toast(this.tr('端口应在 1–65535', 'Port must be 1–65535'))
-      }, 5)
-    })
-    if (this.options.transport === 'UDP') {
-      const phoneIp = this.options.udpLocalAddress
-      const title = phoneIp ? this.tr('手机 IPv4 ', 'Phone IPv4 ') + phoneIp : this.tr('手机 IPv4 · 自动', 'Phone IPv4 · Auto')
-      this.button(title, 22, y + 149, 320, 32, () => this.keyboard(phoneIp, value => {
-        if (!value || (ipv4(value) && value !== '0.0.0.0' && value !== '255.255.255.255' &&
-          !value.startsWith('127.') && value !== this.options.address)) this.choose('udpLocalAddress', value)
-        else this.toast(this.tr('请输入手机的 IPv4，留空恢复自动', 'Enter the phone IPv4 or leave blank for Auto'))
-      }, 15))
-    }
-    this.label(this.tr('附近电脑', 'Nearby PCs'), 370, y + 15, 18)
-    this.button(this.cancelScan ? this.tr('搜索中…', 'Searching…') : this.tr('搜索', 'Find PCs'), 622, y, 112, 30, () => this.startScan())
-    if (this.peers.length === 0 && !this.cancelScan) {
-      this.label(this.peerIndex === 0 ? this.tr('未发现电脑，可手动输入地址。', 'No PCs found. Enter an address manually.') :
-        this.tr('手机和电脑需在同一局域网。', 'Keep the phone and PC on the same LAN.'), 370, y + 60, 14, COLORS.muted)
-    }
-    this.peers.forEach((peer, i) => {
-      const name = peer.name.length > 14 ? peer.name.slice(0, 14) + '…' : peer.name
-      this.button(name + ' · ' + peer.address + ':' + peer.port + ' · ' + peer.transport,
-        370, y + 33 + 38 * i, 364, 32, () => this.pickEndpoint(peer),
-        peer.address === this.options.address && peer.port === this.options.port && peer.transport === this.options.transport)
-    })
+    this.label(this.api.paired() ? this.tr('WebRTC · 已配对', 'WebRTC · Paired') : this.tr('WebRTC · 未配对', 'WebRTC · Not paired'), 22, y + 15, 16)
+    this.button(this.tr('配对电脑', 'Pair PC'), 520, y, 214, 32, () => this.api.pair())
   }
 
   visibilitySettings(y) {
@@ -898,7 +831,7 @@ class Game {
     })
     this.label(this.tr('Play 页面诊断信息', 'Play diagnostics'), 22, y + 135, 16)
     const items = [
-      ['showEndpointStatus', this.tr('IP / 传感器状态', 'IP / sensor status')],
+      ['showEndpointStatus', this.tr('连接 / 传感器状态', 'Link / sensor status')],
       ['showErrors', this.tr('完整报错', 'Error details')],
       ['showMetrics', this.tr('频率 / 网络统计', 'Rate / network stats')]
     ]
@@ -992,7 +925,7 @@ class Game {
       slow ? [sensorName[0] + '回调偏慢', sensorName[1] + ' callbacks are slow'] :
       sensors && sensors.channels[0].state === 'FALLBACK' ?
         [sensorName[0] + '已恢复，检查实测频率', sensorName[1] + ' recovered. Check actual rate'] :
-      this.status || (usable ? [this.options.address || '请先设置电脑地址', this.options.address || 'Set the PC address first'] :
+      this.status || (usable ? (this.api.paired() ? ['已配对，请点连接', 'Paired · tap Connect'] : ['请配对电脑', 'Pair your PC']) :
         ['请立起手机', 'Hold the phone upright'])
     const metrics = this.session ? this.session.ledger.snapshot(now) :
       { txHz: 0, ackHz: 0, rtt: null, expired: 0, skipped: 0, inFlight: 0 }
@@ -1000,8 +933,8 @@ class Game {
     const hz = steering && steering.last !== null && now - steering.last <= 500 ? Math.round(steering.sampleHz) : 0
     const errorDetail = shutdown ? shutdown.error : sensors && sensors.channels.map(channel => channel.error).filter(Boolean).join(' / ')
     if (this.options.showEndpointStatus) {
-      const endpoint = this.options.address ? this.options.address + ':' + this.options.port + ' · ' + this.options.transport :
-        this.tr('未设置电脑 IP', 'No PC IP set')
+      const endpoint = this.api.paired() ? this.tr('WebRTC · 已配对', 'WebRTC · Paired') : this.tr('WebRTC · 未配对', 'WebRTC · Not paired')
+
       this.clippedLabel(endpoint, 145, 26, 12, 187, COLORS.text)
       const channelState = sensors ? sensors.channels.map(channel =>
         'ORI ' +

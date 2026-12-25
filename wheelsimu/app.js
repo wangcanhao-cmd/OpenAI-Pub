@@ -3,7 +3,6 @@
 modules['./protocol']=(module,exports,require)=>{
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 const percent = value => Number.isFinite(value) ? Math.round(clamp(value, 0, 100)) : 0
-const DISCOVER = 'WHEELSIMU_DISCOVER_V1'
 const NEUTRAL = Object.freeze({ angle: 0, throttle: 0, brake: 0, clutch: 0, handbrake: 0, up: false, down: false })
 
 function encode(state, sequence, options) {
@@ -66,32 +65,7 @@ class Framer {
   }
 }
 
-function ipv4(value) {
-  return typeof value === 'string' && /^\d{1,3}(\.\d{1,3}){3}$/.test(value) &&
-    value.split('.').every(part => Number(part) <= 255 && part === String(Number(part)))
-}
-
-function parseEndpoint(value, transport) {
-  const match = /^(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{1,5}))?$/.exec(String(value).trim())
-  if (!match || !ipv4(match[1]) || match[1] === '0.0.0.0' || match[1] === '255.255.255.255') return null
-  const port = match[2] === undefined ? (transport === 'TCP' ? 5050 : 5051) : Number(match[2])
-  return port >= 1 && port <= 65535 ? { address: match[1], port, transport } : null
-}
-
-function parsePeer(data, address) {
-  const text = bytesToText(data)
-  let decoded = text
-  try {
-    decoded = decodeURIComponent(Array.from(text, c => '%' + c.charCodeAt(0).toString(16).padStart(2, '0')).join(''))
-  } catch (_) {}
-  const fields = decoded.split('|')
-  if (fields.length !== 4 || fields[0] !== 'WHEELSIMU_V1' || !/^\d{1,5}$/.test(fields[2]) ||
-      (fields[3] !== 'UDP' && fields[3] !== 'TCP')) return null
-  const endpoint = parseEndpoint(address + ':' + fields[2], fields[3])
-  return endpoint && { ...endpoint, name: fields[1] }
-}
-
-module.exports = { clamp, DISCOVER, NEUTRAL, encode, effectiveAckHz, Framer, ipv4, parseEndpoint, parsePeer }
+module.exports = { clamp, NEUTRAL, encode, effectiveAckHz, Framer }
 
 };
 modules['./settings']=(module,exports,require)=>{
@@ -106,7 +80,7 @@ const CONTROLS = {
   zero: [0.43, 0.29, 0.16, 0.18]
 }
 const DEFAULTS = {
-  transport: 'UDP', address: '', port: 5051, udpLocalAddress: '', language: 'auto', compact: true, ackHz: 0,
+  language: 'auto', compact: true, ackHz: 0,
   period: 10, sendMode: 'stream', window: 4,
   range: 900, reverse: false, vibration: true, ffbRatio: 300, ffbThreshold: 20, pedalMode: 2, step: 300,
   showEndpointStatus: true, showErrors: true, showMetrics: true
@@ -117,9 +91,7 @@ function load(api) {
   try { saved = api.getStorageSync(STORAGE) } catch (_) {}
   const options = { ...DEFAULTS, ...(saved && typeof saved === 'object' ? saved : {}) }
   options.layout = options.layout && typeof options.layout === 'object' ? options.layout : {}
-  options.endpoints = options.endpoints && typeof options.endpoints === 'object' ? options.endpoints : {}
-  options.endpoints[options.transport] = { address: options.address, port: options.port }
-  for (const key of ['sensor', 'sampling', 'legacy', 'orientationUnit']) delete options[key]
+  for (const key of ['transport', 'address', 'port', 'udpLocalAddress', 'endpoints', 'sensor', 'sampling', 'legacy', 'orientationUnit']) delete options[key]
   return options
 }
 
@@ -252,17 +224,11 @@ module.exports = Steering
 
 };
 modules['./session']=(module,exports,require)=>{
-const { encode, effectiveAckHz, Framer, ipv4, parsePeer, DISCOVER, NEUTRAL } = require('./protocol')
+const { encode, effectiveAckHz, Framer, NEUTRAL } = require('./protocol')
 
 const ACK_TIMEOUT = 1500
 const CONNECT_TIMEOUT = 3000
 const SLOT_TIMEOUT = 500
-const UDP_PROBE_MS = 450
-
-function usableLocalIp(ip) {
-  return ipv4(ip) && !ip.startsWith('127.') && ip !== '0.0.0.0' && ip !== '255.255.255.255'
-}
-
 class Ledger {
   constructor(options, start) {
     this.pending = new Map()
@@ -339,7 +305,6 @@ class Session {
     this.sequence = 0
     this.running = false
     this.ready = false
-    this.lastGreeting = -Infinity
     this.framer = new Framer()
   }
 
@@ -352,92 +317,10 @@ class Session {
       this.checkTimeout(this.now())
     }, 50)
     try {
-      if (this.endpoint.transport === 'TCP') this.openTcp()
-      else this.openUdp()
-    } catch (_) {
-      this.fail('socketError')
-    }
-  }
-
-  bind(socket) {
-    this.socket = socket
-    socket.onMessage(event => this.receive(event), this.endpoint.transport === 'UDP')
-    socket.onError(() => this.fail('socketError'))
-    if (socket.onClose) socket.onClose(() => this.fail('socketError'))
-  }
-
-  openTcp() {
-    if (!this.api.createTCPSocket) return this.fail('unsupported')
-    const socket = this.api.createTCPSocket()
-    this.bind(socket)
-    this.write = packet => socket.write(packet)
-    socket.onConnect(() => this.startSending())
-    socket.connect({ address: this.endpoint.address, port: this.endpoint.port, timeout: 3 })
-  }
-
-  openUdp() {
-    if (!this.api.createUDPSocket) return this.fail('unsupported')
-    const socket = this.api.createUDPSocket()
-    this.socket = socket
-    const port = socket.bind()
-    if (!Number.isInteger(port) || port < 1 || port > 65535) return this.fail('socketError')
-    const { address, port: remotePort } = this.endpoint
-    const destination = { address, port: remotePort }
-    let reportedIp
-    let probeDone = false
-    const start = ip => {
-      if (!this.running || this.ready) return
-      if (!usableLocalIp(ip) || ip === address) return this.fail('localIp')
-      clearTimeout(this.probeTimer)
-      try {
-        if (socket.connect && socket.write) {
-          socket.connect(destination)
-          this.write = message => socket.write({ ...destination, message })
-        } else {
-          this.write = message => socket.send({ ...destination, message })
-        }
-        this.greeting = ip + ':' + port
-        this.startSending()
-      } catch (_) {
-        this.fail('socketError')
-      }
-    }
-    const finishProbe = () => {
-      probeDone = true
-      if (reportedIp !== undefined) start(reportedIp)
-    }
-    socket.onMessage(event => {
-      if (this.ready) return this.receive(event)
-      if (!this.running || !event || !event.remoteInfo || event.remoteInfo.address !== address) return
-      const peer = parsePeer(event.message, address)
-      const local = event.localInfo && event.localInfo.address
-      if (peer && peer.transport === 'UDP' && peer.port === remotePort && usableLocalIp(local) && local !== address) start(local)
-    }, true)
-    socket.onError(() => { if (this.ready) this.fail('socketError') })
-    if (socket.onClose) socket.onClose(() => this.fail('socketError'))
-    if (this.options.udpLocalAddress) return start(this.options.udpLocalAddress)
-
-    // Ask the selected PC to reply so the UDP receive metadata can identify the actual interface.
-    this.probeTimer = setTimeout(finishProbe, UDP_PROBE_MS)
-    const fallback = ip => {
-      if (!this.running || this.ready) return
-      reportedIp = usableLocalIp(ip) ? ip : null
-      if (probeDone) start(reportedIp)
-    }
-    try {
-      if (this.api.getLocalIPAddress) this.api.getLocalIPAddress({
-        success: event => fallback(event && event.localip), fail: () => fallback(null)
-      })
-      else fallback(null)
-    } catch (_) {
-      fallback(null)
-    }
-    try {
-      if (socket.send) socket.send({ address, port: 5052, message: DISCOVER })
-      else finishProbe()
-    } catch (_) {
-      finishProbe()
-    }
+      this.socket = this.api.openRTC(data => this.receive(data), () => this.fail('socketError'))
+      this.write = packet => this.socket.write(packet)
+      this.startSending()
+    } catch (_) { this.fail('socketError') }
   }
 
   startSending() {
@@ -451,7 +334,7 @@ class Session {
   checkTimeout(now) {
     const connected = this.ledger.latest > 0
     if (now - this.lastAck < (connected ? ACK_TIMEOUT : CONNECT_TIMEOUT)) return false
-    this.fail(connected ? 'ackTimeout' : this.endpoint.transport === 'UDP' && !this.ready ? 'localIp' : 'connectTimeout')
+    this.fail(connected ? 'ackTimeout' : 'connectTimeout')
     return true
   }
 
@@ -461,10 +344,6 @@ class Session {
     if (this.checkTimeout(now)) return
     if (this.ledger.latest && !this.handlers.sensorReady()) return this.fail('sensorLost')
     try {
-      if (this.greeting && !this.ledger.latest && now - this.lastGreeting >= 200) {
-        this.write(this.greeting)
-        this.lastGreeting = now
-      }
       this.ledger.expire(now)
       if (this.ledger.reserve(this.sequence + 1, now)) {
         this.sequence++
@@ -477,11 +356,7 @@ class Session {
 
   receive(event) {
     if (!this.running || !this.ready) return
-    const udp = this.endpoint.transport === 'UDP'
-    if (udp && (!event || !event.remoteInfo || event.remoteInfo.address !== this.endpoint.address ||
-      Number(event.remoteInfo.port) !== this.endpoint.port)) return
-    const data = event && event.message !== undefined ? event.message : event
-    const frames = (udp ? new Framer() : this.framer).feed(data)
+    const frames = this.framer.feed(event)
     for (const frame of frames) {
       const now = this.now()
       if (this.checkTimeout(now)) return
@@ -505,94 +380,18 @@ class Session {
     this.running = false
     clearInterval(this.writer)
     clearInterval(this.watchdog)
-    clearTimeout(this.probeTimer)
     if (!this.socket) return
-    const socket = this.socket
-    const closeSocket = () => {
-      try { socket.close() } catch (_) {}
-    }
-    if (this.ready) {
-      try {
-        this.write(encode(NEUTRAL, ++this.sequence, this.options))
-        // WeChat queues socket writes across the native bridge. Let the final frame flush.
-        setTimeout(closeSocket, 60)
-        return
-      } catch (_) {}
-    }
-    closeSocket()
+    try { this.write(encode(NEUTRAL, ++this.sequence, this.options)) } catch (_) {}
+    this.socket.close()
   }
 }
 
-function discover(api, onDone, { known = [], localAddress = '' } = {}) {
-  let socket
-  let retry
-  let timeout
-  let active = true
-  const targets = new Map()
-  const found = new Map()
-  const addLocalBroadcast = (ip, mask) => {
-    if (!usableLocalIp(ip)) return
-    const octets = ip.split('.').map(Number)
-    const bits = ipv4(mask) ? mask.split('.').map(Number) : [255, 255, 255, 0]
-    if (bits.every(n => n === 255)) return
-    const address = octets.map((n, i) => n | (255 ^ bits[i])).join('.')
-    if (address !== ip) targets.set(address, true)
-  }
-  for (const ip of known) if (usableLocalIp(ip)) targets.set(ip, false)
-  targets.set('255.255.255.255', true)
-  addLocalBroadcast(localAddress)
-  const stop = () => {
-    if (!active) return
-    active = false
-    clearTimeout(retry)
-    clearTimeout(timeout)
-    if (socket) {
-      try { socket.close() } catch (_) {}
-    }
-  }
-  const finish = () => {
-    if (!active) return
-    stop()
-    onDone(Array.from(found.values()))
-  }
-  const send = () => {
-    if (!active) return
-    for (const [address, broadcast] of targets) {
-      try { socket.send({ address, port: 5052, message: DISCOVER, setBroadcast: broadcast }) } catch (_) {}
-    }
-  }
-  try {
-    socket = api.createUDPSocket()
-    socket.onMessage(event => {
-      if (!active || !event || !event.remoteInfo) return
-      const peer = parsePeer(event.message, event.remoteInfo.address)
-      if (peer) found.set(peer.transport + ':' + peer.address + ':' + peer.port, peer)
-    }, true)
-    // One failed broadcast must not close the socket while other targets can reply.
-    socket.onError(() => {})
-    socket.bind()
-    timeout = setTimeout(finish, 1500)
-    retry = setTimeout(send, 650)
-    if (api.getLocalIPAddress) {
-      try {
-        api.getLocalIPAddress({
-          success: info => { if (active && info) addLocalBroadcast(info.localip, info.netmask) }
-        })
-      } catch (_) {}
-    }
-    setTimeout(send, 0)
-  } catch (_) {
-    setTimeout(finish, 0)
-  }
-  return stop
-}
-
-module.exports = { Session, Ledger, discover }
+module.exports = { Session, Ledger }
 
 };
 modules['./main']=(module,exports,require)=>{
-const { clamp, NEUTRAL, parseEndpoint, effectiveAckHz, ipv4 } = require('./protocol')
-const { Session, discover } = require('./session')
+const { clamp, NEUTRAL, effectiveAckHz } = require('./protocol')
+const { Session } = require('./session')
 const Steering = require('./steering')
 const { CONTROLS, load, save } = require('./settings')
 
@@ -610,11 +409,11 @@ const ABOUT = { x: 0, y: 54, w: WIDTH, h: 306 }
 const COLORS = { background: '#080f17', header: '#111c28', panel: '#182432', text: '#f0f5fb', muted: '#b9c9d9', accent: '#63d9ac', ink: '#00382a', border: '#496680' }
 const ERRORS = {
   ackTimeout: ['服务端回执超时（1.5 秒）', 'Server ACK timed out (1.5 s)'],
-  connectTimeout: ['连接超时，请核对电脑地址、端口及局域网权限', 'Connection timed out. Check PC address, port and LAN permission'],
+  connectTimeout: ['未收到电脑回执，请检查 WebRTC 和 vJoy', 'No PC reply. Check WebRTC and vJoy'],
   sensorLost: ['转向参考无效或超时，已断开', 'Steering reference lost. Disconnected'],
   socketError: ['网络连接中断，请检查服务端和局域网权限', 'Connection interrupted. Check server and LAN permission'],
-  unsupported: ['当前微信版本不支持所选连接方式', 'This WeChat version does not support the selected transport'],
-  localIp: ['无法识别手机 IPv4，可在设置中手动输入', 'Phone IPv4 unavailable. Set it manually in Settings']
+  unsupported: ['请使用支持 WebRTC 的浏览器', 'WebRTC unavailable']
+
 }
 
 class Game {
@@ -625,7 +424,7 @@ class Game {
     this.options = load(api)
     this.page = 'home'
     this.status = null
-    this.peers = []
+
     this.inputs = {}
     this.touches = new Map()
     this.actions = []
@@ -803,36 +602,10 @@ class Game {
     if (hide) this.api.hideKeyboard({})
   }
 
-  pickEndpoint({ address, port, transport }) {
-    this.options.endpoints[transport] = { address, port }
-    Object.assign(this.options, { address, port, transport })
-    this.persist()
-    this.status = null
-  }
-
-  startScan() {
-    if (this.cancelScan) return
-    this.peers = []
-    this.status = null
-    this.cancelScan = discover(this.api, peers => {
-      this.cancelScan = null
-      this.peers = peers
-      this.peerIndex = 0
-    }, {
-      known: [this.options.address, ...Object.values(this.options.endpoints).map(endpoint => endpoint && endpoint.address)],
-      localAddress: this.options.udpLocalAddress
-    })
-  }
-
-  stopScan() {
-    if (this.cancelScan) this.cancelScan()
-    this.cancelScan = null
-  }
-
   go(page) {
     const leavingDrive = this.page === 'drive' && page !== 'drive'
     if (leavingDrive) this.disconnect()
-    this.stopScan()
+
     this.endKeyboard()
     this.release()
     if (this.page === 'edit' && this.layoutBeforeEdit) {
@@ -864,7 +637,7 @@ class Game {
     this.supportStarted = null
     this.keepScreen(false)
     this.endKeyboard()
-    this.stopScan()
+
     this.disconnect()
     this.stopSensors()
   }
@@ -877,7 +650,7 @@ class Game {
     this.disconnect()
     this.stopSensors()
     if (this.api.exitMiniProgram) {
-      this.api.exitMiniProgram({ fail: () => this.toast(this.tr('请用微信右上角关闭小游戏', 'Use WeChat’s close button to exit')) })
+      this.api.exitMiniProgram({ fail: () => this.toast(this.tr('请上滑返回主屏幕', 'Swipe up to exit')) })
     } else {
       this.toast(this.tr('请用微信右上角关闭小游戏', 'Use WeChat’s close button to exit'))
     }
@@ -1034,11 +807,9 @@ class Game {
   connect() {
     if (this.session) return this.disconnect()
     if (!this.steering || !this.steering.fresh(Date.now())) return
-    const endpoint = parseEndpoint(this.options.address + ':' + this.options.port, this.options.transport)
-    if (!endpoint) {
-      this.status = ['请先在设置中输入电脑地址或搜索电脑', 'Enter a PC address or find a PC in Settings']
-      return
-    }
+    if (!this.api.paired()) return this.api.pair()
+    const endpoint = { transport: 'WebRTC' }
+
     if (!this.steering.ready(Date.now())) {
       this.status = ['请立起手机，等待传感器就绪', 'Hold the phone upright and wait for the sensor']
       return
@@ -1280,10 +1051,7 @@ class Game {
   }
 
   choose(key, value) {
-    if (key === 'transport' && this.options.transport !== value) {
-      const endpoint = this.options.endpoints[value] || { address: '', port: value === 'TCP' ? 5050 : 5051 }
-      return this.pickEndpoint({ ...endpoint, transport: value })
-    }
+
     this.options[key] = value
     this.persist()
   }
@@ -1419,7 +1187,7 @@ class Game {
   settings() {
     this.label(this.tr('设置', 'Settings'), 22, 26, 22)
     this.back()
-    const peerHeight = Math.max(this.options.transport === 'UDP' ? 4 : 3, this.peers.length) * 38
+    const peerHeight = 0
     const contentHeight = 737 + peerHeight
     this.scrollContent(SETTINGS, contentHeight, top => {
       this.row(this.tr('语言', 'Language'), 'language',
@@ -1437,44 +1205,8 @@ class Game {
   }
 
   connectionSettings(y) {
-    this.label(this.tr('连接方式', 'Connection'), 22, y + 14, 18)
-    this.choices('transport', [['UDP'], ['TCP']], 22, y + 34, 320)
-    this.button(this.options.address || this.tr('电脑 IPv4 地址', 'PC IPv4 address'), 22, y + 73, 320, 32, () =>
-      this.keyboard(this.options.address, value => {
-        const { transport, port } = this.options
-        const endpoint = parseEndpoint(value.includes(':') ? value : value + ':' + port, transport)
-        if (endpoint) this.pickEndpoint(endpoint)
-        else this.toast(this.tr('地址格式错误', 'Invalid IP or port'))
-      }))
-    this.button(this.tr('端口 ', 'Port ') + this.options.port, 22, y + 111, 320, 32, () => {
-      this.keyboard(String(this.options.port), value => {
-        if (/^\d{1,5}$/.test(value) && Number(value) >= 1 && Number(value) <= 65535) this.pickEndpoint({
-          ...this.options, port: Number(value)
-        })
-        else this.toast(this.tr('端口应在 1–65535', 'Port must be 1–65535'))
-      }, 5)
-    })
-    if (this.options.transport === 'UDP') {
-      const phoneIp = this.options.udpLocalAddress
-      const title = phoneIp ? this.tr('手机 IPv4 ', 'Phone IPv4 ') + phoneIp : this.tr('手机 IPv4 · 自动', 'Phone IPv4 · Auto')
-      this.button(title, 22, y + 149, 320, 32, () => this.keyboard(phoneIp, value => {
-        if (!value || (ipv4(value) && value !== '0.0.0.0' && value !== '255.255.255.255' &&
-          !value.startsWith('127.') && value !== this.options.address)) this.choose('udpLocalAddress', value)
-        else this.toast(this.tr('请输入手机的 IPv4，留空恢复自动', 'Enter the phone IPv4 or leave blank for Auto'))
-      }, 15))
-    }
-    this.label(this.tr('附近电脑', 'Nearby PCs'), 370, y + 15, 18)
-    this.button(this.cancelScan ? this.tr('搜索中…', 'Searching…') : this.tr('搜索', 'Find PCs'), 622, y, 112, 30, () => this.startScan())
-    if (this.peers.length === 0 && !this.cancelScan) {
-      this.label(this.peerIndex === 0 ? this.tr('未发现电脑，可手动输入地址。', 'No PCs found. Enter an address manually.') :
-        this.tr('手机和电脑需在同一局域网。', 'Keep the phone and PC on the same LAN.'), 370, y + 60, 14, COLORS.muted)
-    }
-    this.peers.forEach((peer, i) => {
-      const name = peer.name.length > 14 ? peer.name.slice(0, 14) + '…' : peer.name
-      this.button(name + ' · ' + peer.address + ':' + peer.port + ' · ' + peer.transport,
-        370, y + 33 + 38 * i, 364, 32, () => this.pickEndpoint(peer),
-        peer.address === this.options.address && peer.port === this.options.port && peer.transport === this.options.transport)
-    })
+    this.label(this.api.paired() ? this.tr('WebRTC · 已配对', 'WebRTC · Paired') : this.tr('WebRTC · 未配对', 'WebRTC · Not paired'), 22, y + 15, 16)
+    this.button(this.tr('配对电脑', 'Pair PC'), 520, y, 214, 32, () => this.api.pair())
   }
 
   visibilitySettings(y) {
@@ -1491,7 +1223,7 @@ class Game {
     })
     this.label(this.tr('Play 页面诊断信息', 'Play diagnostics'), 22, y + 135, 16)
     const items = [
-      ['showEndpointStatus', this.tr('IP / 传感器状态', 'IP / sensor status')],
+      ['showEndpointStatus', this.tr('连接 / 传感器状态', 'Link / sensor status')],
       ['showErrors', this.tr('完整报错', 'Error details')],
       ['showMetrics', this.tr('频率 / 网络统计', 'Rate / network stats')]
     ]
@@ -1585,7 +1317,7 @@ class Game {
       slow ? [sensorName[0] + '回调偏慢', sensorName[1] + ' callbacks are slow'] :
       sensors && sensors.channels[0].state === 'FALLBACK' ?
         [sensorName[0] + '已恢复，检查实测频率', sensorName[1] + ' recovered. Check actual rate'] :
-      this.status || (usable ? [this.options.address || '请先设置电脑地址', this.options.address || 'Set the PC address first'] :
+      this.status || (usable ? (this.api.paired() ? ['已配对，请点连接', 'Paired · tap Connect'] : ['请配对电脑', 'Pair your PC']) :
         ['请立起手机', 'Hold the phone upright'])
     const metrics = this.session ? this.session.ledger.snapshot(now) :
       { txHz: 0, ackHz: 0, rtt: null, expired: 0, skipped: 0, inFlight: 0 }
@@ -1593,8 +1325,8 @@ class Game {
     const hz = steering && steering.last !== null && now - steering.last <= 500 ? Math.round(steering.sampleHz) : 0
     const errorDetail = shutdown ? shutdown.error : sensors && sensors.channels.map(channel => channel.error).filter(Boolean).join(' / ')
     if (this.options.showEndpointStatus) {
-      const endpoint = this.options.address ? this.options.address + ':' + this.options.port + ' · ' + this.options.transport :
-        this.tr('未设置电脑 IP', 'No PC IP set')
+      const endpoint = this.api.paired() ? this.tr('WebRTC · 已配对', 'WebRTC · Paired') : this.tr('WebRTC · 未配对', 'WebRTC · Not paired')
+
       this.clippedLabel(endpoint, 145, 26, 12, 187, COLORS.text)
       const channelState = sensors ? sensors.channels.map(channel =>
         'ORI ' +
