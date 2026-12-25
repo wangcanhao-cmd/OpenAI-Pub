@@ -43,16 +43,153 @@ function remoteCode(value, type) {
   if (!/^m=application /m.test(sdp) || /^m=(?!application )/m.test(sdp)) throw Error('配对格式无效')
   return { type, sdp }
 }
+  // Store a non-exportable HMAC key per LAN address, never a camera frame or SDP.
+  let stream, scanRound = 0, busy = false, pending = null
+  const textBytes = new TextEncoder()
+  const hex = data => Array.from(new Uint8Array(data), b => b.toString(16).padStart(2,'0')).join('')
+  const privateIP = ip => /^(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}$/.test(ip) &&
+    ip.split('.').every(o => String(+o) === o && +o < 256)
+  function devices(op, arg) {
+    return new Promise((resolve,reject) => {
+      const req = indexedDB.open('wheelsimu-paired-v1',1)
+      req.onupgradeneeded = () => req.result.createObjectStore('pc',{keyPath:'ip'})
+      req.onerror = () => reject(req.error)
+      req.onsuccess = () => {
+        const db = req.result
+        const tx = db.transaction('pc',op === 'getAll' ? 'readonly' : 'readwrite')
+        const table = tx.objectStore('pc')
+        const result = op === 'getAll' ? table.getAll() : table[op](arg)
+        tx.oncomplete = () => { db.close(); resolve(result.result) }
+        tx.onabort = () => { db.close(); reject(tx.error) }
+      }
+    })
+  }
+  async function showDevices() {
+    const box = el('devices')
+    box.replaceChildren()
+    if (peer || busy) return
+    try {
+      const all = await devices('getAll')
+      if (busy || peer) return
+      box.replaceChildren()
+      for (const entry of all) {
+        if (!privateIP(entry.ip)) continue
+        const row = document.createElement('div')
+        const connect = document.createElement('button'), forget = document.createElement('button')
+        connect.textContent = '连接 · ' + entry.ip
+        connect.onclick = () => { stopScan(); linkPC(entry) }
+        forget.textContent = '移除'
+        forget.onclick = async () => {
+          if (confirm('从此手机移除 ' + entry.ip + '？再次绑定需扫码。')) {
+            await devices('delete',entry.ip)
+            showDevices()
+          }
+        }
+        row.append(connect,forget)
+        box.append(row)
+      }
+    } catch (_) { hint.textContent = '本机存储不可用，关闭后可能需要重新扫码。' }
+  }
+  async function exchange(device, request) {
+    if (!privateIP(device.ip)) throw Error('仅支持局域网地址')
+    const tag = hex(await crypto.subtle.sign('HMAC', device.key, textBytes.encode(request)))
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 9000)
+    try {
+      const result = await fetch('https://' + device.ip + ':5053/pair', {
+        method:'POST', credentials:'omit', cache:'no-store', redirect:'error',
+        referrerPolicy:'no-referrer', signal:controller.signal, body:request+'|'+tag
+      })
+      if (!result.ok) throw Error()
+      return await result.text()
+    } catch (_) { throw Error('无法访问电脑。请确认同一局域网、证书已信任、电脑 IP 正确，并允许局域网访问及 TCP 5053。') }
+    finally { clearTimeout(timer) }
+  }
+  async function linkPC(device) {
+    if (busy || peer) return
+    busy = true
+    updatePairing()
+    hint.textContent = '正在连接 ' + device.ip + '…'
+    try {
+      const result = await exchange(device,'get|'+hex(crypto.getRandomValues(new Uint8Array(16))))
+      if (result === 'invalid') throw Error('密钥已失效，请移除旧绑定并重新扫码。')
+      if (result === 'busy') throw Error('电脑暂不可用，请先在电脑端点「刷新连接」。')
+      const [ticket,offer] = result.split('|')
+      if (!/^[a-f0-9]{32}$/.test(ticket) || !offer?.startsWith('WS1.')) throw Error('电脑回复无效')
+      pending = device
+      input.value = offer
+      const code = await answerOffer(true)
+      if (!code || !peer) return
+      const pc = peer
+      if (await exchange(device,'put|'+ticket+'|'+code) !== 'ok') throw Error('配对已过期，请重新连接。')
+      if (peer === pc && !paired()) hint.textContent = '正在建立 WebRTC 直连…'
+      setTimeout(() => {if (peer === pc && !paired()) unpair('直连超时，请在电脑刷新连接后重试。')},18000)
+    } catch (e) { if (!paired()) unpair(e.message) }
+    finally { busy = false; updatePairing() }
+  }
+  function stopScan() {
+    scanRound++
+    if (stream) stream.getTracks().forEach(t=>t.stop())
+    stream = null
+    el('camera').srcObject = null
+    el('camera').hidden = true
+    el('scan').textContent = '扫描电脑二维码'
+  }
+  dialog.addEventListener('close',stopScan)
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden) stopScan() })
+  el('scan').onclick = async () => {
+    if (stream) { stopScan(); return }
+    const round = ++scanRound
+    const video = el('camera')
+    try {
+      hint.textContent = '请允许相机访问，并对准电脑的配对二维码。'
+      const cam = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})
+      if (round !== scanRound || peer || !dialog.open) {cam.getTracks().forEach(t=>t.stop());return}
+      stream = cam
+      video.srcObject = cam
+      video.hidden = false
+      el('scan').textContent = '停止扫描'
+      await video.play()
+      const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d',{willReadFrequently:true})
+      while (stream && round === scanRound) {
+        const side = Math.min(video.videoWidth, video.videoHeight)
+        if (side > 0) {
+          const dim = canvas.width = canvas.height = Math.min(side,640)
+          ctx.drawImage(video,(video.videoWidth-side)/2,(video.videoHeight-side)/2,side,side,0,0,dim,dim)
+          const decoded = jsQR(ctx.getImageData(0,0,dim,dim).data,dim,dim,{inversionAttempts:'dontInvert'})
+          if (decoded) {
+            const [kind,ip,secret,extra] = decoded.data.split('|')
+            if (kind !== 'WHEEL1' || !privateIP(ip || '') || !/^[a-f0-9]{64}$/.test(secret) || extra !== undefined) {
+              hint.textContent = '这不是盘魔电脑端的配对二维码。'
+            } else {
+              stopScan()
+              const raw = Uint8Array.from(secret.match(/../g),s=>parseInt(s,16))
+              const key = await crypto.subtle.importKey('raw',raw,{name:'HMAC',hash:'SHA-256'},false,['sign'])
+              await linkPC({ip,key})
+              return
+            }
+          }
+        }
+        await new Promise(resolve=>setTimeout(resolve,150))
+      }
+    } catch (e) {
+      if (round === scanRound) {stopScan();hint.textContent = '扫码未启动，请允许相机权限，或使用手动配对。'}
+    }
+  }
+
   let peer, channel, active, counter = 0
   const paired = () => channel?.readyState === 'open'
   function updatePairing() {
     button.textContent = paired() ? 'WebRTC ✓' : 'WebRTC 配对'
     el('unpair').hidden = !peer
-    el('generate').disabled = !!peer
+    el('generate').disabled = !!peer || busy
+    el('scan').hidden = !!peer || busy
+    showDevices()
     input.disabled = !!peer
     el('copy').hidden = el('reply-label').hidden = !reply.value
   }
   function unpair(reason) {
+    pending = null
     const old = peer, session = active
     active = peer = channel = null
     if (old) old.close()
@@ -61,11 +198,12 @@ function remoteCode(value, type) {
     hint.textContent = reason
     updatePairing()
   }
-  const pair = () => { updatePairing(); if (!dialog.open) dialog.showModal() }
+  const pair = () => { if(!peer && !busy) hint.textContent=''; updatePairing(); if (!dialog.open) dialog.showModal() }
   button.onclick = pair
   el('dismiss').onclick = () => dialog.close()
-  el('unpair').onclick = () => unpair('已解除配对，请在电脑上重新生成文本。')
-  el('generate').onclick = async () => {
+  el('unpair').onclick = () => unpair('已断开。移除绑定可在电脑列表中操作。')
+  el('generate').onclick = () => { if(!busy){stopScan();answerOffer(false)} }
+  async function answerOffer(auto) {
     if (peer) return
     let pc
     try {
@@ -82,6 +220,11 @@ function remoteCode(value, type) {
         channel = ch
         const ready = () => {
           if (peer !== pc || channel !== ch) return
+          if (pending) {
+            const entry = pending
+            pending = null
+            devices('put',entry).catch(()=>{hint.textContent='已连接，但保存失败，下次需重新扫码。'})
+          }
           input.value = reply.value = ''
           hint.textContent = '已配对。进入驾驶界面，点连接开始控制。'
           updatePairing()
@@ -97,6 +240,7 @@ function remoteCode(value, type) {
       await pc.setRemoteDescription(offer)
       const code = await localCode(pc, await pc.createAnswer())
       if (pc !== peer) return
+      if (auto) return code
       reply.value = code
       hint.textContent = '请将完整回复复制给电脑。'
       updatePairing()

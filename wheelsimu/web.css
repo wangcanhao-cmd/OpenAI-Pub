@@ -4,3 +4,5 @@ body.virtual-landscape-left #wheel{position:fixed;transform-origin:top left;tran
 
 
 dialog{max-height:86dvh;overflow:auto}dialog [hidden]{display:none}dialog h2{font-size:20px}dialog textarea{display:block;margin-top:5px;height:62px;resize:none}dialog p,dialog label{font-size:14px}#generate{background:#63d9ac;color:#00382a;border:0;border-radius:8px;padding:9px 14px;margin-bottom:10px}#rtc-hint{color:#72e4bc}#rtc-dialog button{font-size:14px}#rtc-dialog .buttons{flex-wrap:wrap;gap:6px}
+
+#rtc-dialog{width:min(92vw,480px);padding:18px}#rtc-dialog summary{cursor:pointer;color:#abd6fc;margin:12px 0;font-size:15px}#rtc-dialog button{min-height:40px}#devices>div{display:flex;gap:6px;margin-bottom:10px}#devices button,#scan{border:0;border-radius:9px;background:#33506a;color:white;padding:8px 10px}#scan{width:100%}#devices button:first-child{flex:1;background:#63d9ac;color:#00382a}#camera{width:min(100%,42dvh);aspect-ratio:1;object-fit:cover;margin:10px auto;border-radius:10px}#camera:not([hidden]){display:block}
