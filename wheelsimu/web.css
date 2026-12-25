@@ -8,3 +8,7 @@ dialog{max-height:86dvh;overflow:auto}dialog [hidden]{display:none}dialog h2{fon
 #rtc-dialog{width:min(92vw,480px);padding:18px}#rtc-dialog summary{cursor:pointer;color:#abd6fc;margin:12px 0;font-size:15px}#rtc-dialog button{min-height:40px}#devices>div{display:flex;gap:6px;margin-bottom:10px}#devices button,#scan{border:0;border-radius:9px;background:#33506a;color:white;padding:8px 10px}#scan{width:100%}#devices button:first-child{flex:1;background:#63d9ac;color:#00382a}#camera{width:min(100%,42dvh);aspect-ratio:1;object-fit:cover;margin:10px auto;border-radius:10px}#camera:not([hidden]){display:block}
 
 #rtc-dialog{overflow-anchor:none}#rtc-saved{font-size:13px;color:#b9c9d9}#rtc-hint{overflow-wrap:anywhere;background:#0f1d2a;padding:10px;border-radius:9px;margin:8px 0 12px}#rtc-hint:empty{display:none}#rtc-dialog button:disabled{opacity:.55}
+
+#cert-guide{font-size:14px;line-height:1.45;background:#102333;padding:14px;margin:10px 0;border-radius:12px}
+#cert-guide ol{padding-left:20px}#cert-guide li{margin:6px 0}#cert-code{font:600 18px monospace;color:#8ce6c9}#fingerprint{overflow-wrap:anywhere}#cert-guide a,#cert-retry{display:block;margin:7px 0;padding:10px;border:0;border-radius:7px;background:#69ddb0;color:#052c25;text-align:center;text-decoration:none;width:100%;box-sizing:border-box}
+#cert-guide #cer{background:#35526d;color:white}#cert-guide label{display:flex;align-items:center;gap:6px}#verified{width:19px;height:19px}#cert-guide [hidden]{display:none}

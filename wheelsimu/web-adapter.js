@@ -59,6 +59,7 @@ function remoteCode(value, type) {
       if (!confirm('移除 ' + entry.ip + '？重新添加需要扫码。')) return
       try { await devices('delete',entry.ip) } catch (_) { hint.textContent='本机存储不可用' }
       memory.delete(entry.ip)
+      clearGuide()
       saved.textContent=''
       showDevices()
     }
@@ -96,6 +97,78 @@ function remoteCode(value, type) {
     memory.forEach((d,ip)=>entries.set(ip,d))
     for(const entry of entries.values()) renderDevice(entry,box)
   }
+  let certificateDevice = null
+  const certBox = el('cert-guide')
+  function clearGuide() {
+    certificateDevice = null
+    certBox.hidden = true
+    el('cert-files').hidden = el('cert-links').hidden = true
+    el('verified').checked = false
+    for (const id of ['cer','profile']) {
+      const link = el(id)
+      if (link.hasAttribute('href')) URL.revokeObjectURL(link.href)
+      link.removeAttribute('href')
+    }
+  }
+  function decodeCert(value,ip) {
+    if (!value || value.length>2300 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) return null
+    try {
+      const binary=atob(value)
+      const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0))
+      if (bytes.length<450 || bytes[0]!==48 || bytes[1]!==130 ||
+          bytes.length!==4+bytes[2]*256+bytes[3] || !binary.includes('WheelSimu '+ip+' ')) return null
+      return bytes
+    } catch (_) {return null}
+  }
+  function profileXML(ip,cert,hash) {
+    const id = 'app.wheelsimu.local.ca.'+hash.slice(0,24)
+    const name = 'WheelSimu '+ip
+    const uuid = () => crypto.randomUUID()
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>PayloadType</key><string>Configuration</string>
+<key>PayloadVersion</key><integer>1</integer>
+<key>PayloadIdentifier</key><string>${id}</string>
+<key>PayloadUUID</key><string>${uuid()}</string>
+<key>PayloadDisplayName</key><string>${name}</string>
+<key>PayloadDescription</key><string>WheelSimu 局域网配对根证书 · 核对码 ${hash.slice(0,16)}</string>
+<key>PayloadContent</key><array><dict>
+<key>PayloadType</key><string>com.apple.security.root</string>
+<key>PayloadVersion</key><integer>1</integer>
+<key>PayloadIdentifier</key><string>${id}.root</string>
+<key>PayloadUUID</key><string>${uuid()}</string>
+<key>PayloadDisplayName</key><string>${name}</string>
+<key>PayloadCertificateFileName</key><string>WheelSimu-${ip}.cer</string>
+<key>PayloadContent</key><data>${cert}</data>
+</dict></array></dict></plist>`
+  }
+  async function showGuide(device) {
+    clearGuide()
+    certificateDevice=device
+    certBox.hidden=false
+    dialog.scrollTop=0
+    const bytes=decodeCert(device.cert,device.ip)
+    el('cert-help').textContent = bytes ?
+      '已从二维码收到公有证书。首次使用请核对电脑上的 16 位核对码。若已信任这张证书，无需重复安装。' :
+      '此记录未包含证书。请用电脑端 7.0.1.11 或更新版重新扫码，或从电脑导出 .cer。'
+    if(!bytes) return
+    const hash=hex(await crypto.subtle.digest('SHA-256',bytes)).toUpperCase()
+    if(certificateDevice!==device) return
+    el('fingerprint').textContent=hash
+    el('cert-code').textContent=hash.slice(0,16)
+    el('cert-files').hidden=false
+    const download=(id,type,ext,data)=>{
+      const a=el(id)
+      a.download='WheelSimu-'+device.ip+'.'+ext
+      a.href=URL.createObjectURL(new Blob([data],{type}))
+    }
+    download('cer','application/x-x509-ca-cert','cer',bytes)
+    el('profile').hidden = !crypto.randomUUID
+    if(crypto.randomUUID)download('profile','application/x-apple-aspen-config','mobileconfig',profileXML(device.ip,device.cert,hash))
+  }
+  el('verified').onchange=()=>{el('cert-links').hidden=!el('verified').checked}
+  el('cert-retry').onclick=()=>{if(certificateDevice)linkPC(certificateDevice)}
   async function exchange(device, request) {
     if (!privateIP(device.ip)) throw Error('仅支持局域网地址')
     const tag = hex(await crypto.subtle.sign('HMAC', device.key, textBytes.encode(request)))
@@ -108,7 +181,7 @@ function remoteCode(value, type) {
       })
       if (!result.ok) throw Error()
       return await result.text()
-    } catch (_) { throw Error('未连通 HTTPS · ' + device.ip + ':5053。请核对电脑 IP、iPhone 证书完全信任、局域网权限和防火墙。') }
+    } catch (_) { throw Object.assign(Error('未连通 HTTPS · ' + device.ip + ':5053。请打开 WebRTC 配对查看证书和网络设置。'),{httpsFailed:true}) }
     finally { clearTimeout(timer) }
   }
   let recentIP = ''
@@ -145,6 +218,7 @@ function remoteCode(value, type) {
     if (busy || peer) return
     recentIP = device.ip
     try { localStorage.setItem('wheel-last-pc',recentIP) } catch (_) {}
+    clearGuide()
     busy = true
     updatePairing()
     saved.textContent = (memory.has(device.ip) ? '仅本次记住 · ' : '已保存 · ') + device.ip
@@ -164,7 +238,12 @@ function remoteCode(value, type) {
       if (await exchange(device,'put|'+ticket+'|'+code) !== 'ok') throw Error('配对已过期，请重新连接。')
       if (peer === pc && !paired()) hint.textContent = '3/3 已交换信息，正在建立 WebRTC 直连…'
       setTimeout(() => {if (peer === pc && !paired()) unpair('已通过密钥验证，但 WebRTC 直连超时。请刷新电脑端连接并检查防火墙或 Wi-Fi 隔离。')},18000)
-    } catch (e) { if (!paired()) unpair(e.message) }
+    } catch (e) {
+      if (!paired()) {
+        unpair(e.httpsFailed && dialog.open ? '未连通 HTTPS · '+device.ip+':5053' : e.message)
+        if(e.httpsFailed) await showGuide(device)
+      }
+    }
     finally { busy = false; updatePairing() }
   }
   function stopScan() {
@@ -179,11 +258,12 @@ function remoteCode(value, type) {
   document.addEventListener('visibilitychange',()=>{ if(document.hidden) stopScan() })
   el('scan').onclick = async () => {
     if (stream) { stopScan(); return }
+    clearGuide()
     const round = ++scanRound
     const video = el('camera')
     try {
       hint.textContent = '请允许相机访问，并对准电脑的配对二维码。'
-      const cam = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})
+      const cam = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})
       if (round !== scanRound || peer || !dialog.open) {cam.getTracks().forEach(t=>t.stop());return}
       stream = cam
       video.srcObject = cam
@@ -191,15 +271,16 @@ function remoteCode(value, type) {
       el('scan').textContent = '停止扫描'
       await video.play()
       const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d',{willReadFrequently:true})
+      let frame=0
       while (stream && round === scanRound) {
         const side = Math.min(video.videoWidth, video.videoHeight)
         if (side > 0) {
-          const dim = canvas.width = canvas.height = Math.min(side,640)
+          const dim = canvas.width = canvas.height = [Math.min(side,960),720,625,845,605,750][frame++%6]
           ctx.drawImage(video,(video.videoWidth-side)/2,(video.videoHeight-side)/2,side,side,0,0,dim,dim)
           const decoded = jsQR(ctx.getImageData(0,0,dim,dim).data,dim,dim,{inversionAttempts:'dontInvert'})
           if (decoded) {
-            const [kind,ip,secret,extra] = decoded.data.split('|')
-            if (kind !== 'WHEEL1' || !privateIP(ip || '') || !/^[a-f0-9]{64}$/.test(secret) || extra !== undefined) {
+            const [kind,ip,secret,cert,extra] = decoded.data.split('|')
+            if (!((kind==='WHEEL1' && cert===undefined) || (kind==='WHEEL2' && decodeCert(cert,ip))) || !privateIP(ip || '') || !/^[a-f0-9]{64}$/.test(secret) || extra !== undefined) {
               hint.textContent = '这不是盘魔电脑端的配对二维码。'
             } else {
               stopScan()
@@ -209,7 +290,7 @@ function remoteCode(value, type) {
               try {
               const raw = Uint8Array.from(secret.match(/../g),s=>parseInt(s,16))
               const key = await crypto.subtle.importKey('raw',raw,{name:'HMAC',hash:'SHA-256'},false,['sign'])
-              const entry = {ip,key}
+              const entry = {ip,key,cert}
               try {
                 await devices('put',entry)
                 memory.delete(ip)
@@ -258,7 +339,7 @@ function remoteCode(value, type) {
   el('dismiss').onclick = () => { if (!busy) dialog.close() }
   dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()})
   el('unpair').onclick = () => unpair('已断开。移除绑定可在电脑列表中操作。')
-  el('generate').onclick = () => { if(!busy){stopScan();answerOffer(false)} }
+  el('generate').onclick = () => { if(!busy){clearGuide();stopScan();answerOffer(false)} }
   async function answerOffer(auto,ip) {
     if (peer) return
     let pc
