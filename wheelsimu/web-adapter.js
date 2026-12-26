@@ -1,4 +1,4 @@
-/* Browser adapter for the original 7.0.2.23 Game class. */
+/* Browser adapter for the original 7.0.2.24 Game class. */
 (() => {
   'use strict'
   const canvas = document.getElementById('wheel')
@@ -9,7 +9,7 @@
   const toast = document.getElementById('toast')
   const callbacks = { orientation: new Set() }
   const listeners = { start: [], move: [], end: [], cancel: [], hide: [], show: [], resize: [] }
-  const permissionPromises = {}
+
   let toastTimer
   let game
   const getSafe = () => {
@@ -541,28 +541,80 @@ function remoteCode(value, type) {
   document.addEventListener('gesturestart', event => event.preventDefault(), { passive: false })
   document.addEventListener('visibilitychange', () => emit(document.hidden ? 'hide' : 'show'))
   addEventListener('resize', () => { layout(); emit('resize') })
-  async function sensorPermission(type) {
-    if (!isSecureContext) throw Error('传感器需要 HTTPS')
-    if (!permissionPromises[type]) {
-      const Device = window.DeviceOrientationEvent
-      if (!Device) throw Error('此浏览器没有运动传感器')
-      permissionPromises[type] = typeof Device.requestPermission === 'function'
-        ? Device.requestPermission().then(value => { if (value !== 'granted') throw Error('未授权运动传感器') })
-        : Promise.resolve()
+  const motionBox=el('motion-dialog')
+  let motionState='idle', motionRequest=null, emptyReading=false
+  function sensorPermission() {
+    if(motionRequest)return motionRequest
+    const Device=window.DeviceOrientationEvent
+    const fail=(state,message)=>{motionState=state;return Promise.reject(Error(message))}
+    if(!window.isSecureContext)return fail('insecure','HTTPS required')
+    if(!Device)return fail('missing','DeviceOrientationEvent unavailable')
+    if(typeof Device.requestPermission!=='function'){motionState='implicit';return Promise.resolve()}
+    motionState='pending'
+    try {
+      motionRequest=Promise.resolve(Device.requestPermission()).then(value=>{
+        if(value!=='granted')return fail('denied','Orientation permission denied')
+        motionState='granted'
+      }).catch(err=>{
+        if(motionState==='pending')motionState='blocked'
+        throw err
+      }).finally(()=>{motionRequest=null;refreshMotion()})
+      return motionRequest
+    } catch(err){return fail('blocked',String(err))}
+  }
+  function refreshMotion(){
+    if(!motionBox.open)return
+    const tr=(zh,en)=>game.tr(zh,en)
+    const texts={
+      insecure:tr('请使用 HTTPS 打开盘魔。','Open WheelSimu over HTTPS.'),
+      missing:tr('浏览器没有提供方向接口。请用 Safari 打开同一网址。','No orientation API. Open the same URL in Safari.'),
+      denied:tr('方向访问被拒绝。请允许此网站使用运动与方向，或用 Safari 打开。','Orientation denied. Allow motion and orientation for this site if available, or try Safari.'),
+      blocked:tr('浏览器未能完成授权请求。请直接点下方按钮。','Permission request blocked. Tap the button below directly.'),
+      pending:tr('等待浏览器确认。若没有弹窗，请用 Safari 对照测试。','Waiting for browser permission. If no prompt appears, try Safari.'),
+      granted:tr('已获方向权限，但未收到新读数。','Permission granted, but no fresh readings.')
     }
-    return permissionPromises[type]
+    el('motion-title').textContent=tr('已配对 · 等待方向数据','Paired · Waiting for orientation')
+    const extra=tr(' 请立起手机，轻轻左右转动。仍无数据可用 Safari 打开同一网址对照。',' Hold upright and gently turn. If still unavailable, try the same URL in Safari.')
+    el('motion-info').textContent=(texts[motionState]||tr('浏览器未提供有效方向数据。','No usable orientation data.'))+
+      (['implicit','granted','idle'].includes(motionState)?(emptyReading?tr(' 角度为空。',' Empty angles.'):'')+extra:'')
+    el('motion-retry').textContent=tr('允许方向并重试','Allow orientation & retry')
+    el('motion-close').textContent=tr('关闭','Close')
+  }
+  function retryOrientation(){
+    emptyReading=false
+    window.removeEventListener('deviceorientation',readOrientation)
+    window.addEventListener('deviceorientation',readOrientation)
+    sensorPermission().catch(()=>{}).finally(refreshMotion)
+  }
+  function orientationHelp(){
+    if(!motionBox.open)motionBox.showModal()
+    refreshMotion()
+  }
+  el('motion-close').onclick=()=>motionBox.close()
+  el('motion-retry').onclick=()=>{
+    if(motionState==='pending')motionRequest=null
+    retryOrientation()
+    refreshMotion()
   }
   function start(type, options) {
-    sensorPermission(type).then(() => options.success && options.success({ errMsg: 'sensor:ok' }))
-      .catch(error => { permissionPromises[type] = null; options.fail && options.fail({ errMsg: String(error.message || error) }); report(String(error.message || error)) })
+    let timer
+    const limit=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Waiting for orientation')),5000)})
+    Promise.race([sensorPermission(),limit]).finally(()=>clearTimeout(timer)).then(() => options.success && options.success({ errMsg: 'sensor:ok' }))
+      .catch(error => { options.fail && options.fail({ errMsg: String(error.message || error) }); report(String(error.message || error)) })
   }
   function stop(options) { options.success && options.success({ errMsg: 'sensor:ok' }) }
-  addEventListener('deviceorientation', event => {
+  function readOrientation(event) {
     if (Number.isFinite(event.beta) && Number.isFinite(event.gamma)) {
       callbacks.orientation.forEach(fn => fn({ beta: event.beta, gamma: event.gamma }))
-    }
-  })
+      if(motionBox.open && game.active && game.page==='drive' && game.steering?.fresh(Date.now())){
+        motionBox.close()
+        if(!game.session && !game.connectAttempt && paired()) game.connect()
+      }
+    } else emptyReading=true
+  }
+  window.addEventListener('deviceorientation',readOrientation)
   const api = {
+    retryOrientation, orientationHelp,
     createCanvas: () => canvas,
     createImage: () => new Image(),
     getWindowInfo: () => ({

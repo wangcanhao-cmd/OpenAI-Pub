@@ -1,4 +1,4 @@
-/* Original WheelSimu 7.0.2.23 modules, bundled without external dependencies. */
+/* Original WheelSimu 7.0.2.24 modules, bundled without external dependencies. */
 (()=>{const modules={};const cache={};function require(id){if(!cache[id]){if(!modules[id])throw Error('Module '+id);const module={exports:{}};cache[id]=module;modules[id](module,module.exports,require)}return cache[id].exports}
 modules['./protocol']=(module,exports,require)=>{
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
@@ -398,7 +398,7 @@ const { CONTROLS, load, save } = require('./settings')
 const WIDTH = 760
 const HEIGHT = 360
 const CONTROL_AREA = { x: 15, y: 116, w: 730, h: 235 }
-const VERSION = '7.0.2.23'
+const VERSION = '7.0.2.24'
 const BACK = { x: 546, y: 12 }
 const SENSOR_WAIT_MS = 900
 const SLOW_ORIENTATION_GAP_MS = 120
@@ -736,6 +736,7 @@ class Game {
     const listener = sample => {
       if (this.sensors !== sensors || !this.active) return
       channel.received = true
+      channel.error = ''
       if (channel.state === 'FAIL' && !channel.listenFailed) channel.state = 'FALLBACK'
       receive(sample)
     }
@@ -743,7 +744,7 @@ class Game {
       let result = { ok: false, error: on + ' unavailable' }
       if (typeof api[on] === 'function') {
         channel.requested = typeof api[start] === 'function'
-        result = await this.sensorCall(start)
+
       }
       if (this.sensors === sensors) {
         try {
@@ -768,8 +769,9 @@ class Game {
           channel.listenFailed = true
         }
       }
+      if(channel.requested && !channel.listenFailed && this.sensors===sensors) result=await this.sensorCall(start)
       channel.state = result.ok ? 'OK' : channel.received && !channel.listenFailed ? 'FALLBACK' : 'FAIL'
-      channel.error = result.error
+      channel.error = channel.received ? '' : result.error
       if (result.error) console.warn('[WheelSimu sensor]', sensors.id, type, result.error)
     })()
   }
@@ -832,12 +834,17 @@ class Game {
     if (this.connectAttempt) return
     const attempt = this.connectAttempt = {}
     const valid = () => this.active && this.page === 'drive' && this.connectAttempt === attempt
+    if(!this.steering?.fresh(Date.now())) this.api.retryOrientation()
     this.status = ['正在连接电脑…', 'Connecting to PC…']
     try {
       if (!await this.api.ensurePC(valid) || !valid()) {
         if (valid()) this.status = null
         return
       }
+      const limit=Date.now()+1600
+      while(valid() && !this.steering?.fresh(Date.now()) && Date.now()<limit)
+        await new Promise(resolve=>setTimeout(resolve,60))
+      if(!valid())return
     } catch (err) {
       if (valid()) {
         this.status = [err.message, err.message]
@@ -848,8 +855,8 @@ class Game {
       if (this.connectAttempt === attempt) this.connectAttempt = null
     }
     if (!this.steering || !this.steering.fresh(Date.now())) {
-      this.status = ['请检查方向传感器权限', 'Check orientation permission']
-      this.toast(this.tr(...this.status))
+      this.status = ['等待方向数据', 'Waiting for orientation']
+      this.api.orientationHelp()
       return
     }
     const endpoint = { transport: 'WebRTC' }
