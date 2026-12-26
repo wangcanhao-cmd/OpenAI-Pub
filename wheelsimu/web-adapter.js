@@ -1,4 +1,4 @@
-/* Browser adapter for the original 7.0.2.22 Game class. */
+/* Browser adapter for the original 7.0.2.23 Game class. */
 (() => {
   'use strict'
   const canvas = document.getElementById('wheel')
@@ -95,6 +95,7 @@ function remoteCode(value, type) {
     if (round !== listRound || peer || busy) return
     const entries = new Map(all.map(d=>[d.ip,d]))
     memory.forEach((d,ip)=>entries.set(ip,d))
+    if(!stream && !certificateDevice)el('setup').open=!entries.size
     for(const entry of entries.values()) renderDevice(entry,box)
   }
   let certificateDevice = null
@@ -103,6 +104,8 @@ function remoteCode(value, type) {
     pendingInstall=null
     certificateDevice = null
     certBox.hidden = true
+    el('before-scan').hidden=false
+    el('retry-tools').hidden=true
     el('cert-files').hidden = el('cert-links').hidden = true
     el('verified').checked = false
     for (const id of ['profile']) {
@@ -149,12 +152,17 @@ function remoteCode(value, type) {
     certificateDevice=device
     const url='https://'+device.ip+':5053/health'
     el('health').textContent=el('health').href=url
-    el('diagnosis').textContent=error.message
+    el('install-steps').open=true
+    el('diagnosis').textContent='网页无法读取 iPhone 的证书设置。先看「设置 → 通用 → 关于本机 → 证书信任设置」。有对应证书但开关关闭，请直接做第 3 步。没有对应证书，再检查是否已安装描述文件。'
     certBox.hidden=false
+    el('before-scan').hidden=true
+    el('retry-tools').hidden=false
+    el('cert-retry').textContent='已开启信任，重试连接'
+    el('setup').open=true
     dialog.scrollTop=0
     const bytes=decodeCert(device.cert,device.ip)
     el('cert-help').textContent = bytes ?
-      '已从二维码收到公有证书。首次使用请核对电脑上的 16 位核对码。若已信任这张证书，无需重复安装。' :
+      '已信任这台电脑？无需重复安装，请核对 IP 和网络。首次安装请核对电脑二维码下的 16 位核对码，一致后勾选并下载，出现系统提示时点「允许」。' :
       '此记录未包含证书。请用电脑端 7.0.1.11 或更新版重新扫码，或从电脑导出 .cer。'
     if(!bytes) return
     const hash=hex(await crypto.subtle.digest('SHA-256',bytes)).toUpperCase()
@@ -175,6 +183,8 @@ function remoteCode(value, type) {
   el('profile').onclick=()=>{
     pendingInstall=certificateDevice
     leftPage=false
+    el('setup').open=true
+    el('install-steps').open=true
     el('install-path').focus()
     el('install-path').scrollIntoView({block:'center'})
   }
@@ -247,6 +257,7 @@ function remoteCode(value, type) {
     recentIP = device.ip
     try { localStorage.setItem('wheel-last-pc',recentIP) } catch (_) {}
     clearGuide()
+    el('setup').open=false
     busy = true
     updatePairing()
     saved.textContent = (memory.has(device.ip) ? '仅本次记住 · ' : '已保存 · ') + device.ip
@@ -298,7 +309,12 @@ function remoteCode(value, type) {
           fetch(url,{credentials:'omit',redirect:'error',cache:'no-store',signal:probe.signal,referrerPolicy:'no-referrer'})
             .then(r=>r.ok?r.text():'').then(s=>{
               if(certificateDevice===device && s==='WheelSimu HTTPS 5053 OK'){
-                hint.textContent=el('diagnosis').textContent='HTTPS 5053 测试通过，无需重装证书。配对请求失败，请检查电脑端的 WebRTC 状态。'
+                hint.textContent='HTTPS 5053 测试通过，无需重装证书。请检查电脑端 WebRTC 状态后重试。'
+                el('setup').open=false
+                el('diagnosis').textContent='HTTPS 已通，无需重新安装。'
+                el('cert-files').hidden=true
+                el('cert-help').textContent=''
+                el('cert-retry').textContent='重试连接'
               }
             }).catch(()=>{}).finally(()=>clearTimeout(limit))
         }
@@ -322,6 +338,7 @@ function remoteCode(value, type) {
     const round = ++scanRound
     const video = el('camera')
     try {
+      el('setup').open=false
       hint.textContent = '请允许相机访问，并对准电脑的配对二维码。'
       const cam = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})
       if (round !== scanRound || peer || !dialog.open) {cam.getTracks().forEach(t=>t.stop());return}
@@ -418,6 +435,7 @@ function remoteCode(value, type) {
         const ready = () => {
           if (peer !== pc || channel !== ch) return
           input.value = reply.value = ''
+          el('setup').open=false
           hint.textContent = '已配对。进入驾驶界面，点连接开始控制。'
           updatePairing()
         }

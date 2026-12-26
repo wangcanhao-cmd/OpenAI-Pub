@@ -10,5 +10,7 @@ dialog{max-height:86dvh;overflow:auto}dialog [hidden]{display:none}dialog h2{fon
 #rtc-dialog{overflow-anchor:none}#rtc-saved{font-size:13px;color:#b9c9d9}#rtc-hint{overflow-wrap:anywhere;background:#0f1d2a;padding:10px;border-radius:9px;margin:8px 0 12px}#rtc-hint:empty{display:none}#rtc-dialog button:disabled{opacity:.55}
 
 #cert-guide{font-size:14px;line-height:1.45;background:#102333;padding:14px;margin:10px 0;border-radius:12px}
-#cert-guide ol{padding-left:20px}#cert-guide li{margin:6px 0}#cert-code{font:600 18px monospace;color:#8ce6c9}#fingerprint{overflow-wrap:anywhere}#cert-guide a,#cert-retry{display:block;margin:7px 0;padding:10px;border:0;border-radius:7px;background:#69ddb0;color:#052c25;text-align:center;text-decoration:none;width:100%;box-sizing:border-box}
-#cert-guide #health{overflow-wrap:anywhere;background:#35526d;color:white}#install-path:focus{outline:2px solid #69ddb0}#diagnosis{color:#ffdb98}#cert-guide label{display:flex;align-items:center;gap:6px}#verified{width:19px;height:19px}#cert-guide [hidden]{display:none}
+#cert-guide ol{padding-left:20px}#cert-guide li{margin:6px 0}#cert-code{font:600 18px monospace;color:#8ce6c9}#fingerprint{overflow-wrap:anywhere}#cert-guide a,#health,#cert-retry{display:block;margin:7px 0;padding:10px;border:0;border-radius:7px;background:#69ddb0;color:#052c25;text-align:center;text-decoration:none;width:100%;box-sizing:border-box}
+#retry-tools #health{overflow-wrap:anywhere;background:#35526d;color:white}#install-path:focus{outline:2px solid #69ddb0}#diagnosis{color:#ffdb98}#cert-guide label{display:flex;align-items:center;gap:6px}#verified{width:19px;height:19px}#cert-guide [hidden]{display:none}
+
+#setup{font-size:14px;line-height:1.45}#setup strong{display:block;margin-top:12px;color:#8ce6c9}#setup p{margin:5px 0}#setup summary{cursor:pointer}#setup [hidden],#retry-tools[hidden]{display:none!important}#install-path{padding:5px}#setup [lang=en]{color:#b9c9d9}

@@ -8,44 +8,62 @@
   <meta name="apple-mobile-web-app-title" content="WheelSimu">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-android.png">
-  <link rel="stylesheet" href="web.css?v=70222-r22">
-  <title>WheelSimu 7.0.2.22</title>
+  <link rel="stylesheet" href="web.css?v=70223-r23">
+  <title>WheelSimu 7.0.2.23</title>
 </head>
 <body>
   <canvas id="wheel" aria-label="WheelSimu 控制器"></canvas>
   <button id="rtc-button" type="button">WebRTC 配对</button>
   <dialog id="rtc-dialog" aria-labelledby="rtc-title">
-    <h2 id="rtc-title">WebRTC · 配对电脑 · 7.0.2.22</h2>
+    <h2 id="rtc-title">WebRTC · 配对电脑 · 7.0.2.23</h2>
     <div id="rtc-saved"></div>
     <p id="rtc-hint" role="status"></p>
-    <section id="cert-guide" hidden>
-      <strong>连接检查 · iPhone</strong>
-      <span id="diagnosis" hidden></span>
-      <p>已安装？还要打开 Settings → General → About → Certificate Trust Settings，确认自己电脑的 WheelSimu 证书已开启完全信任。无需重复下载。</p>
-      <button id="cert-retry" type="button">重试连接</button>
-      <details><summary>仍然连不上？用 Safari 测试电脑</summary>
-      <p>电脑端需 7.0.1.12 或更新版，保持 WIFI → WebRTC。用 Safari 打开下方地址。</p>
-      <a id="health" target="_blank" rel="noopener noreferrer"></a>
-      <p>显示 5053 OK 表示 Safari 可以访问电脑。若提示证书不可信，请勿绕过警告，核对证书和电脑 IP。若超时，请检查同一局域网、访客隔离及 Windows 专用网络 TCP 5053 入站权限。</p></details>
-      <strong>首次安装</strong>
-      <p id="cert-help"></p>
+    <div id="devices"></div>
+    <details id="setup" open>
+      <summary>首次配对 · iPhone 安装与信任指南</summary>
+      <div id="before-scan">
+        <strong>1　先在电脑上打开二维码</strong>
+        <p>手机和电脑接入同一局域网。电脑选择 WIFI → WebRTC → 打开配对面板。若二维码已隐藏，点「显示配对二维码」。</p>
+        <p>用下方「扫描电脑二维码」扫码。扫码只保存电脑信息，看到「已配对」才算成功。若能直接配对，跳到第 4 步。</p>
+        <strong>2　首次连接若 HTTPS 检查失败</strong>
+        <p>核对两端的 16 位核对码。一致后勾选确认，点「下载证书描述文件」，在系统提示中点「允许」。</p>
+      </div>
+      <section id="cert-guide" hidden>
+        <p id="diagnosis" role="status"></p>
+        <strong>2　电脑已保存，尚未配对</strong>
+        <p id="cert-help"></p>
       <div id="cert-files" hidden>
         <div id="cert-code"></div>
         <details><summary>完整 SHA-256 指纹</summary><code id="fingerprint"></code></details>
         <label><input type="checkbox" id="verified"> 与自己电脑显示的核对码一致</label>
         <div id="cert-links" hidden><a id="profile">下载证书描述文件</a></div>
       </div>
-      <ol id="install-path" tabindex="-1">
-        <li>下载后 8 分钟内打开「设置」首页 → 已下载描述文件（Profile Downloaded）→ 安装（Install）。也可查看通用 → VPN 与设备管理。</li>
-        <li>设置 → 通用 → 关于本机 → 证书信任设置 → 为对应的 WheelSimu 开启完全信任。此项影响整个系统，仅信任已核对的自有电脑。</li>
-        <li>返回盘魔后自动重试一次。若未触发，点上方「重试连接」。</li>
-      </ol>
-      <p>找不到描述文件？请从电脑导出 .cer 传到手机，或用下方手动配对免安装。</p>
-    </section>
-    <div id="devices"></div>
+      
+      </section>
+      <details id="install-steps"><summary>查看安装、信任和返回连接步骤</summary>
+      <div id="install-path" tabindex="-1">
+        <strong>下载后 8 分钟内安装</strong>
+        <p>离开盘魔，打开 iPhone「设置」首页 → 已下载描述文件（Profile Downloaded）→ 右上角安装（Install）。按提示输入手机密码并确认。</p>
+        <details><summary>找不到「已下载描述文件」？</summary><p>查看设置 → 通用 → VPN 与设备管理（General → VPN &amp; Device Management）。如果已安装，继续第 3 步。若未安装且已超时，请重新下载。也可以从电脑导出 .cer，或用下方手动配对免安装。</p></details>
+        <strong>3　安装后还要开启完全信任</strong>
+        <p>设置 → 通用 → 关于本机 → 滑到底部 → 证书信任设置 → 打开对应 WheelSimu 开关，确认「继续」。</p>
+        <p lang="en">Settings → General → About → Certificate Trust Settings</p>
+        <p>完全信任影响整个系统，只开启已核对的自有电脑证书。已开启就不用再下载。</p>
+        <strong>4　返回盘魔，确认显示「已配对」</strong>
+        <p>返回后会尝试重连一次。若未连接，点「重试连接」或已保存的电脑。配对成功后，电脑点「开始」，手机进入 PLAY 点 Connect。</p>
+      </div>
+      </details>
+    </details>
+    <div id="retry-tools" hidden>
+      <button id="cert-retry" type="button">已开启信任，重试连接</button>
+      <details><summary>仍然连不上？用 Safari 测试电脑</summary>
+      <p>电脑端需 7.0.1.12 或更新版，保持 WIFI → WebRTC。用 Safari 打开下方地址。</p>
+      <a id="health" target="_blank" rel="noopener noreferrer"></a>
+      <p>显示 5053 OK 表示 Safari 可以访问电脑。若提示证书不可信，请勿绕过警告，核对证书和电脑 IP。若超时，请检查同一局域网、访客隔离及 Windows 专用网络 TCP 5053 入站权限。</p></details>
+      
+    </div>
     <button id="scan">扫描电脑二维码</button>
     <video id="camera" autoplay muted playsinline hidden></video>
-    <details><summary>首次连接说明</summary><p>同一局域网内，在电脑 WIFI → WebRTC，选对本机 IP。请在此扫码，7.0.1.11 起可随码获取公有证书。配对后，在电脑点击「开始」启用驾驶。建议为电脑保留固定局域网 IP。</p></details>
     <details id="manual"><summary>备用 · 手动配对</summary>
     <label>1　粘贴电脑文本<textarea id="pc-code" maxlength="64000" placeholder="WS1.…" autocapitalize="off" spellcheck="false"></textarea></label>
     <button type="button" id="generate">生成手机回复</button>
@@ -62,8 +80,8 @@
   </section>
   <div id="toast" role="status" aria-live="polite"></div>
   <div id="safe-area" aria-hidden="true"></div>
-  <script src="app.js?v=70222-r22"></script>
+  <script src="app.js?v=70223-r23"></script>
   <script src="jsQR.js?v=1"></script>
-  <script src="web-adapter.js?v=70222-r22"></script>
+  <script src="web-adapter.js?v=70223-r23"></script>
 </body>
 </html>
