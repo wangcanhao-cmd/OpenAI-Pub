@@ -1,4 +1,4 @@
-/* Original WheelSimu 7.0.2.21 modules, bundled without external dependencies. */
+/* Original WheelSimu 7.0.2.22 modules, bundled without external dependencies. */
 (()=>{const modules={};const cache={};function require(id){if(!cache[id]){if(!modules[id])throw Error('Module '+id);const module={exports:{}};cache[id]=module;modules[id](module,module.exports,require)}return cache[id].exports}
 modules['./protocol']=(module,exports,require)=>{
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
@@ -398,7 +398,7 @@ const { CONTROLS, load, save } = require('./settings')
 const WIDTH = 760
 const HEIGHT = 360
 const CONTROL_AREA = { x: 15, y: 116, w: 730, h: 235 }
-const VERSION = '7.0.2.21'
+const VERSION = '7.0.2.22'
 const BACK = { x: 546, y: 12 }
 const SENSOR_WAIT_MS = 900
 const SLOW_ORIENTATION_GAP_MS = 120

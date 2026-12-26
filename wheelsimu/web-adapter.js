@@ -1,4 +1,4 @@
-/* Browser adapter for the original 7.0.2.21 Game class. */
+/* Browser adapter for the original 7.0.2.22 Game class. */
 (() => {
   'use strict'
   const canvas = document.getElementById('wheel')
