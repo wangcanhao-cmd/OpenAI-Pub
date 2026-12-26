@@ -1,6 +1,6 @@
-# 盘魔 WheelSimu · 局域网扫码配对（网页 7.0.2.24 · r24）
+# 盘魔 WheelSimu · 局域网扫码配对（网页 7.0.2.25 · r25）
 
-https://wangcanhao-cmd.github.io/OpenAI-Pub/wheelsimu/?v=70224-r24
+https://wangcanhao-cmd.github.io/OpenAI-Pub/wheelsimu/?v=70225-r25
 
 ## 首次设置
 

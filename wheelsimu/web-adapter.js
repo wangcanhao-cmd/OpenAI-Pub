@@ -1,4 +1,4 @@
-/* Browser adapter for the original 7.0.2.24 Game class. */
+/* Browser adapter for the original 7.0.2.25 Game class. */
 (() => {
   'use strict'
   const canvas = document.getElementById('wheel')
@@ -568,7 +568,7 @@ function remoteCode(value, type) {
     const texts={
       insecure:tr('请使用 HTTPS 打开盘魔。','Open WheelSimu over HTTPS.'),
       missing:tr('浏览器没有提供方向接口。请用 Safari 打开同一网址。','No orientation API. Open the same URL in Safari.'),
-      denied:tr('方向访问被拒绝。请允许此网站使用运动与方向，或用 Safari 打开。','Orientation denied. Allow motion and orientation for this site if available, or try Safari.'),
+      denied:tr('浏览器未授权方向访问。如果没有弹窗，请用 Safari 打开同一网址。无需重新配对当前浏览器。','Orientation denied. If no prompt appeared, try this URL in Safari. Pairing again will not change this permission.'),
       blocked:tr('浏览器未能完成授权请求。请直接点下方按钮。','Permission request blocked. Tap the button below directly.'),
       pending:tr('等待浏览器确认。若没有弹窗，请用 Safari 对照测试。','Waiting for browser permission. If no prompt appears, try Safari.'),
       granted:tr('已获方向权限，但未收到新读数。','Permission granted, but no fresh readings.')
