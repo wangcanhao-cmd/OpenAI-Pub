@@ -226,9 +226,9 @@ function remoteCode(value, type) {
         pair()
         return false
       }
-      await linkPC(chosen)
+      await linkPC(chosen, valid)
     }
-    const until = Date.now()+19000
+    const until = Date.now()+40000
     while (valid() && !paired() && (busy || peer) && Date.now()<until) {
       await new Promise(resolve=>setTimeout(resolve,80))
     }
@@ -238,8 +238,12 @@ function remoteCode(value, type) {
     if (driveReady===false) throw Error('手机已配对，请先在电脑主窗口点「开始」，再点连接。')
     return valid() && paired()
   }
-  async function linkPC(device) {
+  let cancelLink=false
+  async function linkPC(device,valid=()=>true) {
     if (busy || peer) return
+    cancelLink=false
+    const live=()=>!cancelLink && valid()
+    const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
     recentIP = device.ip
     try { localStorage.setItem('wheel-last-pc',recentIP) } catch (_) {}
     clearGuide()
@@ -249,21 +253,42 @@ function remoteCode(value, type) {
     hint.textContent = '1/3 正在访问电脑 HTTPS 5053…'
     dialog.scrollTop=0
     try {
-      const result = await exchange(device,'get|'+hex(crypto.getRandomValues(new Uint8Array(16))))
+      for(let attempt=1;attempt<=2;attempt++){
+      let result='busy'
+      const deadline=Date.now()+11500
+      do {
+        if(!live())return
+        result=await exchange(device,'get|'+hex(crypto.getRandomValues(new Uint8Array(16))))
+        if(!live())return
+        if(result!=='busy')break
+        hint.textContent='等待电脑自动更新配对信息…'
+        await wait(650)
+      } while(Date.now()<deadline)
       if (result === 'invalid') throw Error('密钥已失效，请移除旧绑定并重新扫码。')
-      if (result === 'busy') throw Error('电脑暂不可用，请先在电脑端点「刷新连接」。')
+      if (result === 'busy') throw Error('电脑仍忙，请检查是否有另一台手机已连接。')
       const [ticket,offer] = result.split('|')
       if (!/^[a-f0-9]{32}$/.test(ticket) || !offer?.startsWith('WS1.')) throw Error('电脑回复无效')
       hint.textContent='2/3 电脑验证成功，交换连接信息…'
       input.value = offer
       const code = await answerOffer(true,device.ip)
-      if (!code || !peer) return
+      if(!live()){if(peer)unpair('已取消连接');return}
+      if (!code || !peer) {if(attempt===1)continue;return}
       const pc = peer
-      if (await exchange(device,'put|'+ticket+'|'+code) !== 'ok') throw Error('配对已过期，请重新连接。')
-      if (peer === pc && !paired()) hint.textContent = '3/3 已交换信息，正在建立 WebRTC 直连…'
-      setTimeout(() => {if (peer === pc && !paired()) unpair('已通过密钥验证，但 WebRTC 直连超时。请刷新电脑端连接并检查防火墙或 Wi-Fi 隔离。')},18000)
+      const response=await exchange(device,'put|'+ticket+'|'+code)
+      if(response==='ok'){
+        const until=Date.now()+9500
+        if(peer===pc&&!paired())hint.textContent='3/3 正在建立直连 · 第 '+attempt+' 次'
+        while(live() && peer===pc && !paired() && Date.now()<until)await wait(100)
+        if(paired())return
+      }
+      if(!live()){if(peer===pc)unpair('已取消连接');return}
+      if(peer===pc)unpair('等待电脑重新准备…')
+      if(attempt===2)throw Error('两次直连均未成功。请检查 Wi-Fi 隔离和电脑防火墙是否允许 WebRTC 的 UDP 通信。')
+      hint.textContent='直连未完成，正在自动重试…'
+      await wait(500)
+      }
     } catch (e) {
-      if (!paired()) {
+      if (!paired() && live()) {
         unpair(e.message)
         if(e.httpsFailed) {
           await showGuide(device,e)
@@ -273,7 +298,7 @@ function remoteCode(value, type) {
           fetch(url,{credentials:'omit',redirect:'error',cache:'no-store',signal:probe.signal,referrerPolicy:'no-referrer'})
             .then(r=>r.ok?r.text():'').then(s=>{
               if(certificateDevice===device && s==='WheelSimu HTTPS 5053 OK'){
-                hint.textContent=el('diagnosis').textContent='HTTPS 5053 测试通过，无需重装证书。配对请求失败，请在电脑上刷新连接后重试。'
+                hint.textContent=el('diagnosis').textContent='HTTPS 5053 测试通过，无需重装证书。配对请求失败，请检查电脑端的 WebRTC 状态。'
               }
             }).catch(()=>{}).finally(()=>clearTimeout(limit))
         }
@@ -350,7 +375,7 @@ function remoteCode(value, type) {
   const paired = () => channel?.readyState === 'open'
   function updatePairing() {
     button.textContent = paired() ? 'WebRTC ✓' : 'WebRTC 配对'
-    el('unpair').hidden = !peer
+    el('unpair').hidden = !peer && !busy
     el('dismiss').disabled = busy
     el('generate').disabled = !!peer || busy
     el('scan').hidden = !!peer || busy
@@ -373,7 +398,7 @@ function remoteCode(value, type) {
   button.onclick = pair
   el('dismiss').onclick = () => { if (!busy) dialog.close() }
   dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()})
-  el('unpair').onclick = () => unpair('已断开。移除绑定可在电脑列表中操作。')
+  el('unpair').onclick = () => { cancelLink=true; unpair('已取消连接，已保存的设备仍保留。') }
   el('generate').onclick = () => { if(!busy){clearGuide();stopScan();answerOffer(false)} }
   async function answerOffer(auto,ip) {
     if (peer) return
@@ -539,7 +564,8 @@ function remoteCode(value, type) {
     exitMiniProgram: () => {
       // Game.exit() has already disconnected the PC and stopped sensors.
       // iOS Home Screen web apps cannot programmatically terminate their window.
-      unpair('')
+      cancelLink=true
+    unpair('')
       document.getElementById('exit-screen').hidden = false
     },
     pair, paired, openRTC, ensurePC,
