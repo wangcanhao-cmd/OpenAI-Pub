@@ -1332,8 +1332,10 @@ class Game {
 
   drive() {
     this.back()
+    const linkWidth = 114
+    const linkX = WIDTH - (BACK.x + 24) - linkWidth / 2
     this.button(this.session ? this.tr('断开', 'Disconnect') : this.tr('连接', 'Connect'),
-      23, 16, 114, 36, () => this.connect(), !this.session)
+      linkX, BACK.y + 2, linkWidth, 36, () => this.connect(), !this.session)
     const now = Date.now()
     const steering = this.steering
     const usable = steering && steering.ready(now)
@@ -1370,13 +1372,13 @@ class Game {
     if (this.options.showEndpointStatus) {
       const endpoint = this.api.paired() ? this.tr('WebRTC · 已配对', 'WebRTC · Paired') : this.tr('WebRTC · 未连接', 'WebRTC · Offline')
 
-      this.clippedLabel(endpoint, 145, 26, 12, 187, COLORS.text)
+      this.clippedLabel(endpoint, 12, 24, 11, linkX - 18, COLORS.text)
       const channelState = sensors ? sensors.channels.map(channel =>
         'ORI ' +
         (channel.state === '…' && now - sensors.startedAt >= SENSOR_WAIT_MS ? 'WAIT' : channel.state)).join(' · ') : ''
       const compactStatus = channelState ? '#' + sensors.id + ' ' + channelState + (slow ? ' · SLOW' : '') : this.tr(...status)
       this.clippedLabel(compactStatus,
-        145, 44, 12, 187, channelState ? COLORS.muted : COLORS.text)
+        12, 42, 11, linkX - 18, channelState ? COLORS.muted : COLORS.text)
     }
     if (this.options.showMetrics) {
       this.label('FPS', 612, 25, 12, COLORS.muted)
