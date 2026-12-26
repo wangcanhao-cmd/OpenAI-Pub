@@ -1333,7 +1333,7 @@ class Game {
   drive() {
     this.back()
     const linkWidth = 114
-    const linkX = WIDTH - (BACK.x + 24) - linkWidth / 2
+    const linkX = WIDTH - (BACK.x + 24) - linkWidth / 2 + 33
     this.button(this.session ? this.tr('断开', 'Disconnect') : this.tr('连接', 'Connect'),
       linkX, BACK.y + 2, linkWidth, 36, () => this.connect(), !this.session)
     const now = Date.now()
