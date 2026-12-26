@@ -15,12 +15,12 @@
   <canvas id="wheel" aria-label="WheelSimu 控制器"></canvas>
   <button id="rtc-button" type="button">WebRTC 配对</button>
   <dialog id="rtc-dialog" aria-labelledby="rtc-title">
-    <h2 id="rtc-title">WebRTC · 配对 r18电脑</h2>
+    <h2 id="rtc-title">WebRTC · 配对电脑 · r18</h2>
     <div id="rtc-saved"></div>
     <p id="rtc-hint" role="status"></p>
     <section id="cert-guide" hidden>
       <strong>连接检查 · iPhone</strong>
-      <p id="diagnosis" role="status"></p>
+      <span id="diagnosis" hidden></span>
       <p>已安装？还要打开 Settings → General → About → Certificate Trust Settings，确认自己电脑的 WheelSimu 证书已开启完全信任。无需重复下载。</p>
       <button id="cert-retry" type="button">重试连接</button>
       <details><summary>仍然连不上？用 Safari 测试电脑</summary>
