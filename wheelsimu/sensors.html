@@ -1,11 +1,16 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" type="image/png" href="icon-192.png" sizes="192x192">
   <link rel="apple-touch-icon" href="icon-android.png">
-<title>盘魔 · 传感器测试 02</title>
+<title>盘魔 · 传感器测试 03</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#08131e;color:#eef6ff;font:15px/1.5 system-ui}main{max-width:640px;margin:auto;padding:max(22px,env(safe-area-inset-top)) 16px 48px}h1{font-size:25px;margin:5px 0}small,a,.ok{color:#76e6c2}section{background:#122536;border-radius:16px;padding:14px;margin:14px 0}button{font:inherit;font-weight:650;background:#76e6c2;color:#092421;border:none;padding:12px 6px;border-radius:10px;width:100%}button:disabled{opacity:.6}p,output,aside{display:block;color:#b0c7da;font-size:13px;margin:7px 0;overflow-wrap:anywhere}article{padding:11px 0 3px;border-top:1px solid #304557}header,nav{display:flex;justify-content:space-between;align-items:center;gap:8px}header span{color:#9db7cc;font-size:13px}.axes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:7px 0}.axes div{background:#081c2b;padding:7px;border-radius:7px;min-width:0}.axes b{display:block;font:600 clamp(14px,4.2vw,19px) monospace;overflow-wrap:anywhere}.bad{color:#ffbc86}#stop{width:auto;padding:7px 13px;background:#29475e;color:#eff6ff}summary{cursor:pointer;font-weight:bold}aside{margin:3px 0 6px}footer{margin-top:20px}
 </style></head><body><main>
-<nav><small>WHEELSIMU　/　TEST 02</small><button id="stop">停止采样</button></nav>
+<nav><small>WHEELSIMU　/　TEST 03</small><button id="stop">停止采样</button></nav>
 <h1>传感器与振动测试</h1><p>不需要连接电脑。分别点下面两个授权按钮，转动、平移手机，再静置几秒。数据只在本机显示。</p>
+<section><header><strong>WebXR 姿态测试</strong><small>12 秒</small></header>
+<p>横握手机、屏幕朝向自己，保持一秒，再像转方向盘一样左右转动。先试普通模式，再试 AR。AR 可能需要相机权限，画面不上传。若进入全屏，等待自动退出查看结果。</p>
+<nav><button id="inline">普通 XR</button><button id="ar">启动 AR</button></nav>
+<output id="xrInfo" role="status">正在检查 WebXR…</output>
+<div id="overlay"><strong id="roll">转向角 —</strong><p id="xrData">等待测试</p><button hidden id="endXR">结束 XR</button></div></section>
 <section><button id="motion">① 测试陀螺仪和加速度</button>
 <output id="motionInfo" role="status"></output><div id="motionList"></div>
 <p>静置时，含重力加速度的合量通常约为 9.8 m/s²。重力估算取同一帧的含重力加速度减去线性加速度。</p></section>
@@ -110,4 +115,78 @@ el('buzz').onclick=()=>{
  setTimeout(()=>{b.disabled=false;if(document.hidden){f.textContent='页面在后台，测试取消';return}
  try{f.textContent='vibrate(80) 返回 '+String(navigator.vibrate(80))+'，请以实际手感为准。'}catch(e){f.textContent=e.message}},3000)
 }
+
+const xrInfo=el('xrInfo'), xrData=el('xrData'), roll=el('roll')
+let runningXR=null,startedXR=false
+async function detectXR(){
+ const xr=navigator.xr
+ if(!xr?.requestSession){xrInfo.textContent='没有可用的 navigator.xr.requestSession';return}
+ const check=async mode=>{try{return await xr.isSessionSupported(mode)?'支持':'报告不支持'}catch{return '未知'}}
+ const modes=await Promise.all(['inline','immersive-ar'].map(check))
+ if(!startedXR)xrInfo.textContent='普通 XR '+modes[0]+' · AR '+modes[1]+'，可点按钮实测'
+}
+function xrSample(m){
+ // World up projected onto the viewer's local right and up axes.
+ if(!m || !Number.isFinite(m[1]) || !Number.isFinite(m[5]) || Math.hypot(m[1],m[5])<0.3)return null
+ return Math.atan2(m[1],m[5])*180/Math.PI
+}
+async function runXR(mode){
+ if(runningXR)return
+ startedXR=true
+ const ar=mode==='immersive-ar', kind=ar?'AR':'普通 XR'
+ let session,timer,count=0,frames=0,first=null,lo=0,hi=0,angle=0,space,reason='',last=0,ended=false
+ const buttons=busy=>{el('inline').disabled=el('ar').disabled=busy;el('endXR').hidden=!busy}
+ const finish=()=>{
+  if(ended)return
+  ended=true;clearTimeout(timer);buttons(false);runningXR=null
+  xrInfo.textContent=kind+' · '+(reason||(!frames?'未收到 XR 帧':!count?'未取得有效姿态':hi-lo<5?'有读数，角度变化不足 5°':'已检测到转动'))
+  xrData.textContent='有效姿态 '+count+' / '+frames+' 帧 · 角度变化范围 '+(hi-lo).toFixed(1)+'°'
+ }
+ const end=()=>{if(session&&!ended){try{Promise.resolve(session.end()).then(finish,finish)}catch{finish()}}}
+ xrInfo.textContent=kind+' · 正在请求权限…';roll.textContent='转向角 —';xrData.textContent=''
+ try{
+  if(!navigator.xr?.requestSession)throw Error('当前页面没有 WebXR 接口')
+  buttons(true);el('endXR').hidden=true
+  session=await navigator.xr.requestSession(mode,ar?{optionalFeatures:['dom-overlay'],domOverlay:{root:el('overlay')}}:{optionalFeatures:['local']})
+  runningXR=session
+  session.addEventListener('end',finish)
+  timer=setTimeout(end,12000);el('endXR').onclick=end;el('endXR').hidden=false
+  const canvas=document.createElement('canvas')
+  const gl=canvas.getContext('webgl2',{xrCompatible:true,alpha:true})||canvas.getContext('webgl',{xrCompatible:true,alpha:true})
+  if(!gl)throw Error('WebGL 不可用')
+  if(gl.makeXRCompatible)await gl.makeXRCompatible()
+  if(ended)return
+  const layer=new XRWebGLLayer(session,gl)
+  session.updateRenderState({baseLayer:layer})
+  space=await session.requestReferenceSpace('local')
+  if(ended)return
+  xrInfo.textContent=kind+' · 请左右转动手机'
+  function frame(t,f){
+   if(ended)return
+   try{
+    frames++
+    const pose=f.getViewerPose(space),v=xrSample(pose?.transform?.matrix||pose?.views?.[0]?.transform?.matrix)
+    if(v!==null){
+     if(first===null)first=v
+     count++;angle=(v-first+540)%360-180;lo=Math.min(lo,angle);hi=Math.max(hi,angle)
+    }
+    if(t-last>100){last=t;roll.textContent=v===null?'等待有效姿态':'转向角 '+angle.toFixed(1)+'°';xrData.textContent=count+' / '+frames+' 帧'}
+    gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer)
+    gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)
+    if(ar&&v!==null){
+     const w=layer.framebufferWidth,h=layer.framebufferHeight
+     gl.enable(gl.SCISSOR_TEST);gl.scissor(Math.round(w*(0.48+Math.max(-0.44,Math.min(.44,angle/150)))),Math.floor(h*.48),Math.ceil(w*.04),Math.ceil(h*.04))
+     gl.clearColor(.1,1,.65,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.disable(gl.SCISSOR_TEST)
+    }
+    session.requestAnimationFrame(frame)
+   }catch(e){reason=e.name+' · '+e.message;end()}
+  }
+  session.requestAnimationFrame(frame)
+ }catch(e){reason=e.name+' · '+e.message;if(session)end();else finish()}
+}
+el('inline').onclick=()=>runXR('inline')
+el('ar').onclick=()=>runXR('immersive-ar')
+el('stop').addEventListener('click',()=>{if(runningXR)el('endXR').click()})
+window.addEventListener('pagehide',()=>{if(runningXR)el('endXR').click()})
+detectXR()
 </script></body></html>
