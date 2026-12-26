@@ -342,12 +342,12 @@ class Session {
     if (!this.running || !this.ready) return
     const now = this.now()
     if (this.checkTimeout(now)) return
-    if (this.ledger.latest && !this.handlers.sensorReady()) return this.fail('sensorLost')
+    const usable = this.handlers.sensorReady()
     try {
       this.ledger.expire(now)
       if (this.ledger.reserve(this.sequence + 1, now)) {
         this.sequence++
-        this.write(encode(this.ledger.latest ? this.handlers.state() : NEUTRAL, this.sequence, this.options))
+        this.write(encode(this.ledger.latest && usable ? this.handlers.state() : NEUTRAL, this.sequence, this.options))
       }
     } catch (_) {
       this.fail('socketError')
@@ -362,10 +362,10 @@ class Session {
       if (this.checkTimeout(now)) return
       const first = this.ledger.latest === 0
       if (!this.ledger.accept(frame.seq, now)) continue
-      if (!this.handlers.sensorReady()) return this.fail('sensorLost')
+      const usable = this.handlers.sensorReady()
       this.lastAck = now
       if (first) this.handlers.connected()
-      if (this.running && !first) this.handlers.feedback(frame.force)
+      if (this.running && !first && usable) this.handlers.feedback(frame.force)
     }
   }
 
@@ -410,7 +410,6 @@ const COLORS = { background: '#080f17', header: '#111c28', panel: '#182432', tex
 const ERRORS = {
   ackTimeout: ['服务端回执超时（1.5 秒）', 'Server ACK timed out (1.5 s)'],
   connectTimeout: ['未收到电脑回执，请检查 WebRTC 和 vJoy', 'No PC reply. Check WebRTC and vJoy'],
-  sensorLost: ['转向参考无效或超时，已断开', 'Steering reference lost. Disconnected'],
   socketError: ['网络连接中断，请检查服务端和局域网权限', 'Connection interrupted. Check server and LAN permission'],
   unsupported: ['请使用支持 WebRTC 的浏览器', 'WebRTC unavailable']
 
@@ -704,7 +703,7 @@ class Game {
       sensors.lastReference = now
       if (!this.steering) return
       this.steering.orientation(sample, now)
-      if (this.connected && !this.steering.valid) this.session.fail('sensorLost')
+      if (this.session) this.poseReady(now)
     })
   }
 
@@ -804,6 +803,30 @@ class Game {
     })
   }
 
+  poseReady(now) {
+    const s = this.steering
+    if (!s || !s.ready(now)) {
+      if (!this.posePaused) this.release()
+      this.posePaused = true
+      this.resumeSample = null
+      if (s) {
+        s.orientationUnwrapped = null
+        s.orientationOrigin = null
+        s.vector = null
+        s.angle = 0
+      }
+      return false
+    }
+    if (this.posePaused) {
+      if (this.resumeSample == null) this.resumeSample = s.last
+      if (s.last - this.resumeSample < 250) return false
+      this.release()
+      s.zero()
+      this.posePaused = false
+    }
+    return true
+  }
+
   async connect() {
     if (this.session) return this.disconnect()
     if (this.connectAttempt) return
@@ -831,18 +854,16 @@ class Game {
     }
     const endpoint = { transport: 'WebRTC' }
 
-    if (!this.steering.ready(Date.now())) {
-      this.status = ['请立起手机，等待传感器就绪', 'Hold the phone upright and wait for the sensor']
-      return
-    }
+    this.posePaused = false
+    this.poseReady(Date.now())
     this.release()
     this.status = ['正在等待服务端回执…', 'Waiting for server ACK…']
     const session = new Session(this.api, endpoint, { ...this.options }, {
       state: () => ({ ...NEUTRAL, ...this.inputs, angle: this.steering.output() }),
-      sensorReady: () => this.steering.ready(Date.now()),
+      sensorReady: () => this.poseReady(Date.now()),
       connected: () => {
         this.release()
-        this.steering.zero()
+        if (!this.posePaused) this.steering.zero()
         this.connected = true
         this.status = ['已连接 · ' + endpoint.transport, 'Connected · ' + endpoint.transport]
       },
@@ -904,7 +925,7 @@ class Game {
       this.touches.set(touch.identifier, { item, point, start: point, scrolling, page: this.page })
       if (item.slide) item.slide(point.x)
       if (item.control && this.page === 'edit') this.selected = item.control
-      if (item.control && this.page === 'drive' && this.connected) this.updateControl(item, point)
+      if (item.control && this.page === 'drive' && this.connected && !this.posePaused) this.updateControl(item, point)
     }
   }
 
@@ -924,7 +945,7 @@ class Game {
         continue
       }
       if (!held.item.control) continue
-      if (this.page === 'drive' && this.connected) this.updateControl(held.item, point)
+      if (this.page === 'drive' && this.connected && !this.posePaused) this.updateControl(held.item, point)
       if (this.page === 'edit') {
         const id = held.item.control
         const layout = this.layout(id)
@@ -1386,7 +1407,7 @@ class Game {
         this.clippedLabel(counts, 248, 94, 11, 490, COLORS.muted)
       }
     }
-    const notice = this.status && !this.connected && this.status[0] !== '已断开' ? this.tr(...this.status) : ''
+    const notice = this.connected && this.posePaused ? this.tr("已连接 · 操控暂停，请立起手机", "Connected · Hold upright to resume") : this.status && !this.connected && this.status[0] !== '已断开' ? this.tr(...this.status) : ''
     const detailedMessage = errorDetail || notice
     if (this.options.showErrors && detailedMessage) {
       this.errorPanel(detailedMessage, this.baseControlTop())
