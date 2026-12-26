@@ -11,4 +11,4 @@ dialog{max-height:86dvh;overflow:auto}dialog [hidden]{display:none}dialog h2{fon
 
 #cert-guide{font-size:14px;line-height:1.45;background:#102333;padding:14px;margin:10px 0;border-radius:12px}
 #cert-guide ol{padding-left:20px}#cert-guide li{margin:6px 0}#cert-code{font:600 18px monospace;color:#8ce6c9}#fingerprint{overflow-wrap:anywhere}#cert-guide a,#cert-retry{display:block;margin:7px 0;padding:10px;border:0;border-radius:7px;background:#69ddb0;color:#052c25;text-align:center;text-decoration:none;width:100%;box-sizing:border-box}
-#cert-guide #cer{background:#35526d;color:white}#cert-guide label{display:flex;align-items:center;gap:6px}#verified{width:19px;height:19px}#cert-guide [hidden]{display:none}
+#cert-guide #health{overflow-wrap:anywhere;background:#35526d;color:white}#install-path:focus{outline:2px solid #69ddb0}#diagnosis{color:#ffdb98}#cert-guide label{display:flex;align-items:center;gap:6px}#verified{width:19px;height:19px}#cert-guide [hidden]{display:none}

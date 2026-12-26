@@ -8,32 +8,39 @@
   <meta name="apple-mobile-web-app-title" content="WheelSimu">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-android.png">
-  <link rel="stylesheet" href="web.css?v=70221-r17">
+  <link rel="stylesheet" href="web.css?v=70221-r18">
   <title>WheelSimu 7.0.2.21</title>
 </head>
 <body>
   <canvas id="wheel" aria-label="WheelSimu 控制器"></canvas>
   <button id="rtc-button" type="button">WebRTC 配对</button>
   <dialog id="rtc-dialog" aria-labelledby="rtc-title">
-    <h2 id="rtc-title">WebRTC · 配对电脑</h2>
+    <h2 id="rtc-title">WebRTC · 配对 r18电脑</h2>
     <div id="rtc-saved"></div>
     <p id="rtc-hint" role="status"></p>
     <section id="cert-guide" hidden>
-      <strong>首次连接 · iPhone 证书</strong>
+      <strong>连接检查 · iPhone</strong>
+      <p id="diagnosis" role="status"></p>
+      <p>已安装？还要打开 Settings → General → About → Certificate Trust Settings，确认自己电脑的 WheelSimu 证书已开启完全信任。无需重复下载。</p>
+      <button id="cert-retry" type="button">重试连接</button>
+      <details><summary>仍然连不上？用 Safari 测试电脑</summary>
+      <p>电脑端需 7.0.1.12 或更新版，保持 WIFI → WebRTC。用 Safari 打开下方地址。</p>
+      <a id="health" target="_blank" rel="noopener noreferrer"></a>
+      <p>显示 5053 OK 表示 Safari 可以访问电脑。若提示证书不可信，请勿绕过警告，核对证书和电脑 IP。若超时，请检查同一局域网、访客隔离及 Windows 专用网络 TCP 5053 入站权限。</p></details>
+      <strong>首次安装</strong>
       <p id="cert-help"></p>
       <div id="cert-files" hidden>
         <div id="cert-code"></div>
         <details><summary>完整 SHA-256 指纹</summary><code id="fingerprint"></code></details>
         <label><input type="checkbox" id="verified"> 与自己电脑显示的核对码一致</label>
-        <div id="cert-links" hidden><a id="profile">下载证书描述文件</a><a id="cer">下载 .cer</a></div>
+        <div id="cert-links" hidden><a id="profile">下载证书描述文件</a></div>
       </div>
-      <ol>
-        <li>下载后若未弹出安装提示，在「文件」→「下载项」打开描述文件。若不支持，改用 .cer 或电脑导出。</li>
-        <li>打开「设置」→「已下载描述文件」→「安装」。仅安装本机生成的 WheelSimu 证书。</li>
-        <li>「设置」→「通用」→「关于本机」→「证书信任设置」，核对后启用这张根证书的完全信任。</li>
+      <ol id="install-path" tabindex="-1">
+        <li>下载后 8 分钟内打开「设置」首页 → 已下载描述文件（Profile Downloaded）→ 安装（Install）。也可查看通用 → VPN 与设备管理。</li>
+        <li>设置 → 通用 → 关于本机 → 证书信任设置 → 为对应的 WheelSimu 开启完全信任。此项影响整个系统，仅信任已核对的自有电脑。</li>
+        <li>返回盘魔后自动重试一次。若未触发，点上方「重试连接」。</li>
       </ol>
-      <p>已信任仍失败？检查 IP、局域网权限、网络隔离和 TCP 5053 防火墙。也可以用下方手动配对，无需安装证书。</p>
-      <button id="cert-retry" type="button">已处理，重试连接</button>
+      <p>找不到描述文件？请从电脑导出 .cer 传到手机，或用下方手动配对免安装。</p>
     </section>
     <div id="devices"></div>
     <button id="scan">扫描电脑二维码</button>
@@ -57,6 +64,6 @@
   <div id="safe-area" aria-hidden="true"></div>
   <script src="app.js?v=70221-r16"></script>
   <script src="jsQR.js?v=1"></script>
-  <script src="web-adapter.js?v=70221-r17"></script>
+  <script src="web-adapter.js?v=70221-r18"></script>
 </body>
 </html>

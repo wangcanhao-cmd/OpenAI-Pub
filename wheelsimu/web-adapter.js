@@ -100,11 +100,12 @@ function remoteCode(value, type) {
   let certificateDevice = null
   const certBox = el('cert-guide')
   function clearGuide() {
+    pendingInstall=null
     certificateDevice = null
     certBox.hidden = true
     el('cert-files').hidden = el('cert-links').hidden = true
     el('verified').checked = false
-    for (const id of ['cer','profile']) {
+    for (const id of ['profile']) {
       const link = el(id)
       if (link.hasAttribute('href')) URL.revokeObjectURL(link.href)
       link.removeAttribute('href')
@@ -143,9 +144,12 @@ function remoteCode(value, type) {
 <key>PayloadContent</key><data>${cert}</data>
 </dict></array></dict></plist>`
   }
-  async function showGuide(device) {
+  async function showGuide(device,error) {
     clearGuide()
     certificateDevice=device
+    const url='https://'+device.ip+':5053/health'
+    el('health').textContent=el('health').href=url
+    el('diagnosis').textContent=error.message
     certBox.hidden=false
     dialog.scrollTop=0
     const bytes=decodeCert(device.cert,device.ip)
@@ -163,10 +167,25 @@ function remoteCode(value, type) {
       a.download='WheelSimu-'+device.ip+'.'+ext
       a.href=URL.createObjectURL(new Blob([data],{type}))
     }
-    download('cer','application/x-x509-ca-cert','cer',bytes)
-    el('profile').hidden = !crypto.randomUUID
-    if(crypto.randomUUID)download('profile','application/x-apple-aspen-config','mobileconfig',profileXML(device.ip,device.cert,hash))
+    el('profile').textContent=crypto.randomUUID?'下载证书描述文件':'下载证书 .cer'
+    if(!crypto.randomUUID)download('profile','application/x-x509-ca-cert','cer',bytes)
+    else download('profile','application/x-apple-aspen-config','mobileconfig',profileXML(device.ip,device.cert,hash))
   }
+  let pendingInstall=null, leftPage=false
+  el('profile').onclick=()=>{
+    pendingInstall=certificateDevice
+    leftPage=false
+    el('install-path').focus()
+    el('install-path').scrollIntoView({block:'center'})
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){leftPage=true;return}
+    if(leftPage && pendingInstall && pendingInstall===certificateDevice && dialog.open && !busy && !peer){
+      const device=pendingInstall
+      pendingInstall=null
+      linkPC(device)
+    }
+  })
   el('verified').onchange=()=>{el('cert-links').hidden=!el('verified').checked}
   el('cert-retry').onclick=()=>{if(certificateDevice)linkPC(certificateDevice)}
   async function exchange(device, request) {
@@ -179,9 +198,14 @@ function remoteCode(value, type) {
         method:'POST', credentials:'omit', cache:'no-store', redirect:'error',
         referrerPolicy:'no-referrer', signal:controller.signal, body:request+'|'+tag
       })
-      if (!result.ok) throw Error()
+      if (!result.ok) throw Object.assign(Error('电脑已响应，HTTP '+result.status+'。请检查电脑端版本和地址。'),{http:true})
       return await result.text()
-    } catch (_) { throw Object.assign(Error('未连通 HTTPS · ' + device.ip + ':5053。请打开 WebRTC 配对查看证书和网络设置。'),{httpsFailed:true}) }
+    } catch (err) {
+      if(err.http)throw err
+      const step=request.startsWith('put|')?'2/3 验证已通过，发送回复失败':'1/3 未连通 HTTPS'
+      const message=step+' · '+device.ip+':5053 · '+(controller.signal.aborted?'等待超过 9 秒，先检查 IP 和防火墙':'浏览器未收到可读取的响应，请检查证书信任和网络')
+      throw Object.assign(Error(message),{httpsFailed:true})
+    }
     finally { clearTimeout(timer) }
   }
   let recentIP = ''
@@ -240,8 +264,19 @@ function remoteCode(value, type) {
       setTimeout(() => {if (peer === pc && !paired()) unpair('已通过密钥验证，但 WebRTC 直连超时。请刷新电脑端连接并检查防火墙或 Wi-Fi 隔离。')},18000)
     } catch (e) {
       if (!paired()) {
-        unpair(e.httpsFailed && dialog.open ? '未连通 HTTPS · '+device.ip+':5053' : e.message)
-        if(e.httpsFailed) await showGuide(device)
+        unpair(e.message)
+        if(e.httpsFailed) {
+          await showGuide(device,e)
+          const url=el('health').href
+          const probe=new AbortController()
+          const limit=setTimeout(()=>probe.abort(),3500)
+          fetch(url,{credentials:'omit',redirect:'error',cache:'no-store',signal:probe.signal,referrerPolicy:'no-referrer'})
+            .then(r=>r.ok?r.text():'').then(s=>{
+              if(certificateDevice===device && s==='WheelSimu HTTPS 5053 OK'){
+                hint.textContent=el('diagnosis').textContent='HTTPS 5053 测试通过，无需重装证书。配对请求失败，请在电脑上刷新连接后重试。'
+              }
+            }).catch(()=>{}).finally(()=>clearTimeout(limit))
+        }
       }
     }
     finally { busy = false; updatePairing() }
