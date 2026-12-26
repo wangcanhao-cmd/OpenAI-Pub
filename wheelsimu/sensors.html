@@ -1,30 +1,108 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" type="image/png" href="icon-192.png" sizes="192x192">
   <link rel="apple-touch-icon" href="icon-android.png">
-<title>盘魔 · 方向与振动测试</title><style>
-body{margin:0;background:#09141f;color:#eaf3fa;font:16px/1.55 system-ui}main{max-width:520px;margin:auto;padding: max(22px,env(safe-area-inset-top)) 18px 36px}h1{font-size:23px;margin:6px 0}small,a{color:#7fe4c2}section{background:#152839;padding:16px;border-radius:16px;margin:16px 0}p{color:#bad0dd;margin:8px 0}button{font:inherit;font-weight:600;background:#74e4bc;color:#082721;border:0;padding:12px;border-radius:10px;width:100%}output{display:block;padding:12px 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}strong{font-size:21px}button:disabled{opacity:.6}</style></head><body><main>
-<small>WHEELSIMU · 7.0.2.25</small><h1>方向与振动测试</h1>无需电脑。读数只在本机显示。
-<section><button id="ask">请求方向权限</button><output id="result" role="status">尚未请求</output><strong id="angles">β —　γ —</strong><p id="count">立起手机，左右转动几次。</p><p>若返回 denied 且没有弹窗，请在 Safari 打开同一测试页对照。只有角度随手机变化，才能确认方向传感器可用。</p></section>
+<title>盘魔 · 传感器测试 02</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08131e;color:#eef6ff;font:15px/1.5 system-ui}main{max-width:640px;margin:auto;padding:max(22px,env(safe-area-inset-top)) 16px 48px}h1{font-size:25px;margin:5px 0}small,a,.ok{color:#76e6c2}section{background:#122536;border-radius:16px;padding:14px;margin:14px 0}button{font:inherit;font-weight:650;background:#76e6c2;color:#092421;border:none;padding:12px 6px;border-radius:10px;width:100%}button:disabled{opacity:.6}p,output,aside{display:block;color:#b0c7da;font-size:13px;margin:7px 0;overflow-wrap:anywhere}article{padding:11px 0 3px;border-top:1px solid #304557}header,nav{display:flex;justify-content:space-between;align-items:center;gap:8px}header span{color:#9db7cc;font-size:13px}.axes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:7px 0}.axes div{background:#081c2b;padding:7px;border-radius:7px;min-width:0}.axes b{display:block;font:600 clamp(14px,4.2vw,19px) monospace;overflow-wrap:anywhere}.bad{color:#ffbc86}#stop{width:auto;padding:7px 13px;background:#29475e;color:#eff6ff}summary{cursor:pointer;font-weight:bold}aside{margin:3px 0 6px}footer{margin-top:20px}
+</style></head><body><main>
+<nav><small>WHEELSIMU　/　TEST 02</small><button id="stop">停止采样</button></nav>
+<h1>传感器与振动测试</h1><p>不需要连接电脑。分别点下面两个授权按钮，转动、平移手机，再静置几秒。数据只在本机显示。</p>
+<section><button id="motion">① 测试陀螺仪和加速度</button>
+<output id="motionInfo" role="status"></output><div id="motionList"></div>
+<p>静置时，含重力加速度的合量通常约为 9.8 m/s²。重力估算取同一帧的含重力加速度减去线性加速度。</p></section>
+<section><button id="angle">② 测试设备方向角</button>
+<output id="angleInfo" role="status"></output><div id="angleList"></div>
+<p>盘魔转向需要 β 和 γ。α 为空时仍可使用这两个角度。</p></section>
+<section><details><summary>其他接口 · 独立重力、磁场等</summary><p>仅检测浏览器提供的 Generic Sensor API。这组接口不可用时，上面两组仍可能有数据。</p>
+<button id="extra">测试可用的独立接口</button><output id="extraInfo"></output><div id="extraList"></div></details></section>
 <section><button id="buzz">3 秒后测试振动</button><output id="feel">点按后松手，保持页面在前台。</output></section>
-<a href="./?v=70225-r25">打开盘魔</a></main><script>
-const el=id=>document.getElementById(id)
-let n=0,empty=0,last=0,attempt=0
-addEventListener('deviceorientation',e=>{
- if(!attempt)return
- if(Number.isFinite(e.beta)&&Number.isFinite(e.gamma)){
- n++;last=Date.now();el('angles').textContent='β '+e.beta.toFixed(1)+'°　γ '+e.gamma.toFixed(1)+'°'
- }else empty++
-})
-setInterval(()=>{if(attempt)el('count').textContent='有效 '+n+' 帧 · 空读数 '+empty+' 帧'+(last&&Date.now()-last>1500?' · 暂无新数据':'')},300)
-el('ask').onclick=async()=>{
- const id=++attempt;n=empty=last=0;el('angles').textContent='β —　γ —'
- const d=window.DeviceOrientationEvent,r=el('result')
- if(!window.isSecureContext){r.textContent='需要 HTTPS';return}
- if(!d){r.textContent='没有 DeviceOrientationEvent 接口';return}
- if(!d.requestPermission){r.textContent='无主动授权接口，请观察角度';return}
- r.textContent='等待浏览器答复…'
- try{const v=await d.requestPermission();if(id===attempt)r.textContent='浏览器返回 · '+String(v)}
- catch(e){if(id===attempt)r.textContent=e.name+' · '+e.message}
+<footer><a href="./?v=70225-r25">打开盘魔</a></footer></main>
+<script>
+const el=id=>document.getElementById(id), num=Number.isFinite
+const groups={motion:['gyro','acc','total','gravity'],angle:['ori'],extra:[]}
+const rows={}, runs={motion:0,angle:0,extra:0}, live={}
+function reset(k){Object.assign(rows[k],{v:[],times:[],n:0,empty:0,error:''})}
+function add(k,g,title,unit,labels=['X','Y','Z']){
+ const node=document.createElement('article')
+ node.innerHTML='<header><strong>'+title+'</strong><span>'+unit+'</span></header><div class="axes">'+labels.map(l=>'<div><small>'+l+'</small><b>—</b></div>').join('')+'</div><aside></aside>'
+ el(g+'List').appendChild(node)
+ rows[k]={g,labels,boxes:node.querySelectorAll('b'),note:node.querySelector('aside')}
+ reset(k)
 }
+const angles=['α','β','γ']
+add('gyro','motion','陀螺仪 · 角速度','°/s',angles)
+add('acc','motion','线性加速度','m/s²')
+add('total','motion','含重力加速度','m/s²')
+add('gravity','motion','重力 · 估算','m/s²')
+add('ori','angle','设备方向角','°',angles)
+function sample(k,v){
+ const r=rows[k];r.v=v
+ if(!v.every(num)&&!(k==='ori'&&num(v[1])&&num(v[2]))){r.empty++;return}
+ r.n++;r.times.push(performance.now())
+}
+const xyz=a=>[a?.x,a?.y,a?.z], abg=a=>[a?.alpha,a?.beta,a?.gamma]
+function motion(e){
+ const a=xyz(e.acceleration),t=xyz(e.accelerationIncludingGravity)
+ sample('gyro',abg(e.rotationRate));sample('acc',a);sample('total',t)
+ sample('gravity',t.map((x,i)=>num(x)&&num(a[i])?x-a[i]:null))
+}
+function angle(e){sample('ori',abg(e))}
+function paint(){
+ const now=performance.now()
+ for(const [k,r] of Object.entries(rows)){
+  while(r.times.length&&now-r.times[0]>1000)r.times.shift()
+  r.boxes.forEach((b,i)=>b.textContent=num(r.v[i])?r.v[i].toFixed(2):'—')
+  const mag=r.v.length===3&&r.v.every(num)&&!['ori','gyro'].includes(k)?' · 合量 '+Math.hypot(...r.v).toFixed(2):''
+  r.note.className=r.times.length?'ok':live[r.g]?'bad':''
+  r.note.textContent=r.error||(!live[r.g]?'未采样':(r.times.length?r.times.length+' Hz':r.n?'数据已暂停':'无有效数据')+' · 有效 '+r.n+' · 缺值 '+r.empty+mag)
+ }
+}
+setInterval(paint,200)
+function begin(g){
+ live[g]=true;groups[g].forEach(reset);paint();return ++runs[g]
+}
+function info(g,s){el(g+'Info').textContent=s}
+function bind(g,name,event,handler){
+ const D=window[name]
+ info(g,name+' · '+(!isSecureContext?'需要 HTTPS':!D?'未检测到接口':typeof D.requestPermission==='function'?'等待请求权限':'无主动授权方法'))
+ el(g).onclick=async()=>{
+  const id=begin(g)
+  window.removeEventListener(event,handler);window.addEventListener(event,handler)
+  if(!isSecureContext)return info(g,'需要 HTTPS')
+  if(!D?.requestPermission)return info(g,name+(!D?' 接口未检测到':' 无主动授权方法')+'，正在监听事件')
+  info(g,name+' · 等待浏览器答复…')
+  try{
+   const v=await D.requestPermission()
+   if(id===runs[g])info(g,name+' · '+String(v)+(v==='denied'?'（未授权）':v==='granted'?'（已授权）':''))
+  }catch(e){if(id===runs[g])info(g,e.name+' · '+e.message)}
+ }
+}
+bind('motion','DeviceMotionEvent','devicemotion',motion)
+bind('angle','DeviceOrientationEvent','deviceorientation',angle)
+const types=[['GravitySensor','重力','m/s²'],['Gyroscope','角速度','rad/s'],['Accelerometer','含重力加速度','m/s²'],['LinearAccelerationSensor','线性加速度','m/s²'],['Magnetometer','磁场','µT']]
+let sensors=[]
+function stopExtra(){for(const s of sensors){try{s.stop()}catch{}}sensors=[]}
+el('extra').onclick=()=>{
+ stopExtra();const id=begin('extra'),missing=[]
+ for(const [k,label,unit] of types){
+  if(typeof window[k]!=='function'){missing.push(label);continue}
+  if(!rows[k]){groups.extra.push(k);add(k,'extra',label,unit)}
+  try{
+   const s=new window[k]({frequency:30});sensors.push(s)
+   s.onreading=()=>{if(id===runs.extra)sample(k,xyz(s))}
+   s.onerror=e=>{if(id===runs.extra)rows[k].error=e.error?.name||'读取失败'}
+   s.start()
+  }catch(e){rows[k].error=e.name}
+ }
+ info('extra',missing.length?'未提供独立接口 · '+missing.join('、'):'已请求全部独立接口')
+}
+function stop(){
+ window.removeEventListener('devicemotion',motion);window.removeEventListener('deviceorientation',angle);stopExtra()
+ for(const g in groups){runs[g]++;live[g]=false;groups[g].forEach(reset);info(g,'已停止，点按钮重新测试')}
+ paint()
+}
+el('stop').onclick=stop
+window.addEventListener('pagehide',stop)
+paint()
 el('buzz').onclick=()=>{
  const b=el('buzz'),f=el('feel')
  if(typeof navigator.vibrate!=='function'){f.textContent='未提供 navigator.vibrate';return}
