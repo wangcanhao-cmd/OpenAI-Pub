@@ -1,11 +1,17 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" type="image/png" href="icon-192.png" sizes="192x192">
   <link rel="apple-touch-icon" href="icon-android.png">
-<title>盘魔 · 传感器测试 06</title>
+<title>盘魔 · 传感器测试 07</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#08131e;color:#eef6ff;font:15px/1.5 system-ui}main{max-width:640px;margin:auto;padding:max(22px,env(safe-area-inset-top)) 16px 48px}h1{font-size:25px;margin:5px 0}small,a,.ok{color:#76e6c2}section{background:#122536;border-radius:16px;padding:14px;margin:14px 0}button{font:inherit;font-weight:650;background:#76e6c2;color:#092421;border:none;padding:12px 6px;border-radius:10px;width:100%}button:disabled{opacity:.6}p,output,aside{display:block;color:#b0c7da;font-size:13px;margin:7px 0;overflow-wrap:anywhere}article{padding:11px 0 3px;border-top:1px solid #304557}header,nav{display:flex;justify-content:space-between;align-items:center;gap:8px}header span{color:#9db7cc;font-size:13px}.axes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:7px 0}.axes div{background:#081c2b;padding:7px;border-radius:7px;min-width:0}.axes b{display:block;font:600 clamp(14px,4.2vw,19px) monospace;overflow-wrap:anywhere}.bad{color:#ffbc86}#stop{width:auto;padding:7px 13px;background:#29475e;color:#eff6ff}summary{cursor:pointer;font-weight:bold}aside{margin:3px 0 6px}footer{margin-top:20px}
 </style></head><body><main>
-<nav><small>WHEELSIMU　/　TEST 06</small><button id="stop">停止采样</button></nav>
-<h1>传感器与振动测试</h1><p>不需要连接电脑。分别点下面两个授权按钮，转动、平移手机，再静置几秒。数据只在本机显示。</p>
+<nav><small>WHEELSIMU　/　TEST 07</small><button id="stop">停止采样</button></nav>
+<h1>传感器与振动测试</h1>
+<section><small>BRRROWSER　/　原生姿态</small>
+<p>先不要开 AR。竖起手机，点下方按钮，像打方向盘一样左右转动 10 秒。检测本身不请求相机或传感器权限。</p>
+<button id="probe">开始检测 · 10 秒</button>
+<output id="result" style="white-space:pre-line" aria-live="off">等待检测</output>
+<details open><summary>网页可见的接口</summary><output id="bridges"></output><p>只列出名称，不调用原生消息。接口存在不代表已授权，隐藏的接口可能无法列出。</p></details>
+</section><h2>标准传感器</h2><p>不需要连接电脑。分别点下面两个授权按钮，转动、平移手机，再静置几秒。数据只在本机显示。</p>
 <section><header><strong>手机触感</strong><small>navigator.haptic()</small></header>
 <p>在 Brrrowser 中对比轻、重和自定义触感。延迟测试请松开手，保持页面在前台。</p>
 <nav><button id="light">轻触</button><button id="heavy">重触</button><button id="custom">自定义</button></nav>
@@ -334,4 +340,60 @@ el('ar').onclick=()=>runXR('immersive-ar')
 el('stop').addEventListener('click',()=>{if(!el('endXR').hidden)el('endXR').click()})
 window.addEventListener('pagehide',()=>{if(!el('endXR').hidden)el('endXR').click()})
 detectXR()
+</script>
+<script>
+(()=>{
+ const button=el('probe'),out=el('result')
+ const names=o=>{try{return Object.getOwnPropertyNames(o)}catch{return []}}
+ function scan(){
+  let handlers=[]
+  try{handlers=names(window.webkit?.messageHandlers)}catch{}
+  const keys=[...names(window),...names(navigator),...names(Object.getPrototypeOf(navigator))]
+  el('bridges').textContent='WebKit 消息通道 · '+(handlers.join(', ')||'未列出')+' ｜ 相关属性 · '+([...new Set(keys.filter(k=>/sensor|gyro|accel|motion|orientation|gravity|attitude|brrrowser|nativear|haptic|^xr$/i.test(k)))].join(', ')||'未列出')
+ }
+ let timer
+ function finish(label){
+  if(!timer)return
+  clearInterval(timer);timer=null;button.disabled=false
+  out.textContent=label+'\n'+out.textContent;scan()
+ }
+ el('stop').addEventListener('click',()=>finish('已停止'))
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)finish('页面已隐藏，检测中止')})
+ button.onclick=()=>{
+  button.disabled=true;scan()
+  const start=performance.now(),prior=startedXR
+  let seen=false,prev,changes=0,ticks=0,stamp,angle=null,peak=0,base,source='无'
+  function sample(){
+   if(!prior&&startedXR)return finish('已请求 XR，请刷新后重新测')
+   const elapsed=performance.now()-start
+   try{
+    const d=window.NativeARData
+    if(d)seen=true
+    if(Number.isFinite(d?.timestamp)){
+     if(stamp!==undefined&&stamp!==d.timestamp)ticks++
+     stamp=d.timestamp
+    }
+    const valid=m=>m?.length===16&&Array.from(m).every(Number.isFinite)
+    let m=d?.camera_transform
+    if(valid(m))source='camera_transform'
+    else if(valid(d?.camera_view)){
+     source='camera_view';m=Array.from(d.camera_view,(_,i)=>d.camera_view[(i%4)*4+(i>>2)])
+    }else m=null
+    if(m){
+     const rot=[0,1,2,4,5,6,8,9,10].map(i=>m[i])
+     if(prev&&rot.some((x,i)=>Math.abs(x-prev[i])>0.00001))changes++
+     prev=rot;angle=xrSample(m)
+     if(angle!==null){
+      base??=angle
+      peak=Math.max(peak,Math.abs((angle-base+540)%360-180))
+     }
+    }
+   }catch{finish('原生属性读取失败');return}
+   out.textContent=(prior?'本页已请求过 XR，结果仅供对照':'本页未请求 XR')+' · '+Math.min(10,elapsed/1000).toFixed(1)+' 秒\nNativeARData · '+(seen?'已发现':'未发现')+' ｜ 矩阵 · '+source+'\n时间戳变化 '+ticks+' 次 ｜ 旋转矩阵变化 '+changes+' 次\n最近转角 '+(angle===null?'—':angle.toFixed(1)+'°')+' ｜ 最大偏转 '+(base===undefined?'—':peak.toFixed(1)+'°')
+   if(elapsed>=10000)finish(!prev?'未读到姿态矩阵':!changes?'矩阵没有变化':peak>=5?'检测到明显转角，请核对是否跟手':'矩阵有变化，未测到明显转角')
+  }
+  timer=setInterval(sample,50);sample()
+ }
+ scan()
+})()
 </script></body></html>
