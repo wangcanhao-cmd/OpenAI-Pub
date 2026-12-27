@@ -1,5 +1,5 @@
-const CACHE='wheelsimu-70225-pwa-2';
-const FILES=['./','index.html','web.css?v=70225-r25','jsQR.js?v=1','web-adapter.js?v=70225-r25','app.js?v=70225-r25','manifest.webmanifest','icon-android.png','icon-192.png?v=ffb1','images/pic_main.jpg','images/drive_icon.png','images/supgames.png','images/wchat_friend.jpg','images/wchat_pay.png'];
+const CACHE='wheelsimu-70225-pwa-3';
+const FILES=['./','index.html','web.css?v=70225-r25','jsQR.js?v=1','web-adapter.js?v=70225-r25','app.js?v=70225-r25','manifest.webmanifest','icon-android.png','icon-192.png','favicon.png','favicon.ico','apple-touch-icon.png','images/pic_main.jpg','images/drive_icon.png','images/supgames.png','images/wchat_friend.jpg','images/wchat_pay.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>/^wheelsimu-\d+-pwa-/.test(key) && key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{if(event.request.method!=='GET'||new URL(event.request.url).origin!==location.origin)return;event.respondWith(fetch(event.request).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(event.request,copy))}return response}).catch(()=>caches.match(event.request)))});
