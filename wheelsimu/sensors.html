@@ -1,10 +1,10 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" type="image/png" href="icon-192.png" sizes="192x192">
   <link rel="apple-touch-icon" href="icon-android.png">
-<title>盘魔 · 传感器测试 04</title>
+<title>盘魔 · 传感器测试 05</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#08131e;color:#eef6ff;font:15px/1.5 system-ui}main{max-width:640px;margin:auto;padding:max(22px,env(safe-area-inset-top)) 16px 48px}h1{font-size:25px;margin:5px 0}small,a,.ok{color:#76e6c2}section{background:#122536;border-radius:16px;padding:14px;margin:14px 0}button{font:inherit;font-weight:650;background:#76e6c2;color:#092421;border:none;padding:12px 6px;border-radius:10px;width:100%}button:disabled{opacity:.6}p,output,aside{display:block;color:#b0c7da;font-size:13px;margin:7px 0;overflow-wrap:anywhere}article{padding:11px 0 3px;border-top:1px solid #304557}header,nav{display:flex;justify-content:space-between;align-items:center;gap:8px}header span{color:#9db7cc;font-size:13px}.axes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:7px 0}.axes div{background:#081c2b;padding:7px;border-radius:7px;min-width:0}.axes b{display:block;font:600 clamp(14px,4.2vw,19px) monospace;overflow-wrap:anywhere}.bad{color:#ffbc86}#stop{width:auto;padding:7px 13px;background:#29475e;color:#eff6ff}summary{cursor:pointer;font-weight:bold}aside{margin:3px 0 6px}footer{margin-top:20px}
 </style></head><body><main>
-<nav><small>WHEELSIMU　/　TEST 04</small><button id="stop">停止采样</button></nav>
+<nav><small>WHEELSIMU　/　TEST 05</small><button id="stop">停止采样</button></nav>
 <h1>传感器与振动测试</h1><p>不需要连接电脑。分别点下面两个授权按钮，转动、平移手机，再静置几秒。数据只在本机显示。</p>
 <section><header><strong>手机触感</strong><small>navigator.haptic()</small></header>
 <p>在 Brrrowser 中对比轻、重和自定义触感。延迟测试请松开手，保持页面在前台。</p>
@@ -12,13 +12,16 @@
 <p>自定义强度 80% · 锐度 20% · 持续 500 ms</p>
 <button id="later">3 秒后重触一次</button><output id="phoneResult" role="status"></output>
 <p>接口返回值无法确认实际振动，请以手感为准。</p></section>
+<section><header><strong>WebXR 控制器振动</strong><small>5 秒</small></header>
+<p>只检测 XR 输入设备，无需转动手机。每个可用控制器试振一次（80% · 100 ms）。要测手机机身，请用上方「3 秒后重触一次」。</p>
+<nav><button id="padInline">测试 XR 振动</button><button id="padAR">测试 AR 振动</button></nav>
+<p>AR 会打开相机。如果只看到取景画面，等会话结束后在这里查看结果。</p>
+<output id="padResult" role="status">尚未测试</output><button hidden id="pulse">再次测试控制器振动</button></section>
 <section><header><strong>WebXR 姿态测试</strong><small>12 秒</small></header>
-<p>横握手机、屏幕朝向自己，保持一秒，再像转方向盘一样左右转动。先试普通模式，再试 AR。AR 可能需要相机权限，画面不上传。若进入全屏，等待自动退出查看结果。</p>
-<label><input id="autoPulse" type="checkbox" checked> 启动 XR 时测试控制器振动</label>
-<p>每个可用控制器仅试振一次，强度 80%，持续 100 ms。目标是 XR 控制器，手机机身可能不会振动。</p>
-<nav><button id="inline">普通 XR</button><button id="ar">启动 AR</button></nav>
+<p>屏幕朝向自己，像转方向盘一样左右转动。AR 可能使用相机，退出后查看角度变化。</p>
+<nav><button id="inline">普通 XR 姿态</button><button id="ar">AR 姿态</button></nav>
 <output id="xrInfo" role="status">正在检查 WebXR…</output>
-<div id="overlay"><strong id="roll">转向角 —</strong><p id="xrData">等待测试</p><output id="padResult" role="status">选择上方任一 XR 模式，结束后仍可查看结果。</output><button hidden id="pulse">再次测试控制器振动</button><button hidden id="endXR">结束 XR</button></div></section>
+<div id="overlay"><strong id="roll">转向角 —</strong><p id="xrData">等待测试</p><button hidden id="endXR">结束 XR</button></div></section>
 <section><button id="motion">① 测试陀螺仪和加速度</button>
 <output id="motionInfo" role="status"></output><div id="motionList"></div>
 <p>静置时，含重力加速度的合量通常约为 9.8 m/s²。重力估算取同一帧的含重力加速度减去线性加速度。</p></section>
@@ -164,7 +167,7 @@ function target(pad){
 let padID=0
 function watchPads(session){
  const id=++padID,seen=new Set(),results=[],out=el('padResult'),button=el('pulse')
- const auto=el('autoPulse').checked
+ const auto=true
  let summary='',last='',generation=0
  function render(){
   if(id!==padID)return
@@ -177,6 +180,7 @@ function watchPads(session){
   const pads=sources.filter(s=>s.gamepad)
   const usable=pads.filter(s=>target(s.gamepad))
   summary='输入源 '+sources.length+' / 控制器 '+pads.length+' / 可振动 '+usable.length
+  if(!usable.length)summary+=' · 本次未找到可振动的 XR 控制器'
   button.hidden=!usable.length
   if(manual){generation++;results.length=0}
   for(const src of usable){
@@ -203,7 +207,7 @@ let runningXR=null,startedXR=false
 async function detectXR(){
  const xr=navigator.xr
  if(!xr?.requestSession){xrInfo.textContent='没有可用的 navigator.xr.requestSession';return}
- const check=async mode=>{try{return await xr.isSessionSupported(mode)?'支持':'报告不支持'}catch{return '未知'}}
+ const check=async mode=>{try{return await Promise.race([xr.isSessionSupported(mode),new Promise((_,reject)=>setTimeout(reject,2500))])?'支持':'报告不支持'}catch{return '未知'}}
  const modes=await Promise.all(['inline','immersive-ar'].map(check))
  if(!startedXR)xrInfo.textContent='普通 XR '+modes[0]+' · AR '+modes[1]+'，可点按钮实测'
 }
@@ -212,44 +216,61 @@ function xrSample(m){
  if(!m || !Number.isFinite(m[1]) || !Number.isFinite(m[5]) || Math.hypot(m[1],m[5])<0.3)return null
  return Math.atan2(m[1],m[5])*180/Math.PI
 }
-async function runXR(mode){
+async function runXR(mode,padsOnly=false){
  if(runningXR)return
  startedXR=true
  const ar=mode==='immersive-ar', kind=ar?'AR':'普通 XR'
+ const status=padsOnly?el('padResult'):xrInfo
+ let stage='请求 XR 会话',closing=false,closeTimer
+ const phase=text=>{stage=text;status.textContent=kind+' · '+text+'…'}
  let session,timer,count=0,frames=0,first=null,lo=0,hi=0,angle=0,space,reason='',last=0,ended=false
- const buttons=busy=>{el('inline').disabled=el('ar').disabled=busy;el('endXR').hidden=!busy}
+ const buttons=busy=>{el('inline').disabled=el('ar').disabled=el('padInline').disabled=el('padAR').disabled=busy;el('endXR').hidden=!busy}
  let cleanupPads=()=>{}
  const finish=()=>{
   if(ended)return
   cleanupPads();ended=true;clearTimeout(timer);buttons(false);runningXR=null
-  if(!session)el("padResult").textContent="未建立 XR 会话，未执行振动测试"
+  clearTimeout(closeTimer)
+  if(padsOnly){if(reason||!session)status.textContent=kind+' · '+(reason||'未建立会话');return}
+  if(!frames&&!reason)reason='未收到 XR 帧 · 停在「'+stage+'」'
   xrInfo.textContent=kind+' · '+(reason||(!frames?'未收到 XR 帧':!count?'未取得有效姿态':hi-lo<5?'有读数，角度变化不足 5°':'已检测到转动'))
   xrData.textContent='有效姿态 '+count+' / '+frames+' 帧 · 角度变化范围 '+(hi-lo).toFixed(1)+'°'
  }
- const end=()=>{if(session&&!ended){try{Promise.resolve(session.end()).then(finish,finish)}catch{finish()}}}
- xrInfo.textContent=kind+' · 正在请求权限…';roll.textContent='转向角 —';xrData.textContent=''
+ const end=()=>{
+  if(ended||closing)return
+  closing=true
+  if(!session){reason='已取消请求';finish();return}
+  closeTimer=setTimeout(finish,1500)
+  try{Promise.resolve(session.end()).then(finish,finish)}catch{finish()}
+ }
+ phase('请求 XR 会话')
+ if(!padsOnly){roll.textContent='转向角 —';xrData.textContent=''}
  try{
-  padID++;el('padResult').textContent='等待 XR 会话…'
   if(!navigator.xr?.requestSession)throw Error('当前页面没有 WebXR 接口')
-  buttons(true);el('endXR').hidden=true
-  session=await navigator.xr.requestSession(mode,ar?{optionalFeatures:['dom-overlay'],domOverlay:{root:el('overlay')}}:{optionalFeatures:['local']})
-  runningXR=session
+  buttons(true);el('endXR').onclick=end
+  timer=setTimeout(()=>{reason='请求会话超时（8 秒），浏览器未答复';finish()},8000)
+  const created=await navigator.xr.requestSession(mode,padsOnly?{}:ar?{optionalFeatures:['dom-overlay'],domOverlay:{root:el('overlay')}}:{optionalFeatures:['local']})
+  if(ended){try{await created.end()}catch{}return}
+  clearTimeout(timer)
+  runningXR=session=created
   session.addEventListener('end',finish)
-  cleanupPads=watchPads(session)
-  timer=setTimeout(end,12000);el('endXR').onclick=end;el('endXR').hidden=false
+  timer=setTimeout(end,padsOnly?5000:12000)
+  if(padsOnly){cleanupPads=watchPads(session);return}
+  phase('初始化 WebGL')
   const canvas=document.createElement('canvas')
   const gl=canvas.getContext('webgl2',{xrCompatible:true,alpha:true})||canvas.getContext('webgl',{xrCompatible:true,alpha:true})
   if(!gl)throw Error('WebGL 不可用')
-  if(gl.makeXRCompatible)await gl.makeXRCompatible()
+  if(gl.makeXRCompatible && !gl.getContextAttributes?.()?.xrCompatible)await gl.makeXRCompatible()
   if(ended)return
   const layer=new XRWebGLLayer(session,gl)
   session.updateRenderState({baseLayer:layer})
+  phase('获取 local 姿态参考系')
   space=await session.requestReferenceSpace('local')
   if(ended)return
-  xrInfo.textContent=kind+' · 请左右转动手机'
+  phase('等待首个 XR 帧')
   function frame(t,f){
    if(ended)return
    try{
+    if(!frames)xrInfo.textContent=kind+' · 已收到帧，请左右转动手机'
     frames++
     const pose=f.getViewerPose(space),v=xrSample(pose?.transform?.matrix||pose?.views?.[0]?.transform?.matrix)
     if(v!==null){
@@ -270,9 +291,11 @@ async function runXR(mode){
   session.requestAnimationFrame(frame)
  }catch(e){reason=e.name+' · '+e.message;if(session)end();else finish()}
 }
+el('padInline').onclick=()=>runXR('inline',true)
+el('padAR').onclick=()=>runXR('immersive-ar',true)
 el('inline').onclick=()=>runXR('inline')
 el('ar').onclick=()=>runXR('immersive-ar')
-el('stop').addEventListener('click',()=>{if(runningXR)el('endXR').click()})
-window.addEventListener('pagehide',()=>{if(runningXR)el('endXR').click()})
+el('stop').addEventListener('click',()=>{if(!el('endXR').hidden)el('endXR').click()})
+window.addEventListener('pagehide',()=>{if(!el('endXR').hidden)el('endXR').click()})
 detectXR()
 </script></body></html>
