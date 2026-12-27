@@ -1,10 +1,10 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" type="image/png" href="icon-192.png" sizes="192x192">
   <link rel="apple-touch-icon" href="icon-android.png">
-<title>盘魔 · 传感器测试 05</title>
+<title>盘魔 · 传感器测试 06</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#08131e;color:#eef6ff;font:15px/1.5 system-ui}main{max-width:640px;margin:auto;padding:max(22px,env(safe-area-inset-top)) 16px 48px}h1{font-size:25px;margin:5px 0}small,a,.ok{color:#76e6c2}section{background:#122536;border-radius:16px;padding:14px;margin:14px 0}button{font:inherit;font-weight:650;background:#76e6c2;color:#092421;border:none;padding:12px 6px;border-radius:10px;width:100%}button:disabled{opacity:.6}p,output,aside{display:block;color:#b0c7da;font-size:13px;margin:7px 0;overflow-wrap:anywhere}article{padding:11px 0 3px;border-top:1px solid #304557}header,nav{display:flex;justify-content:space-between;align-items:center;gap:8px}header span{color:#9db7cc;font-size:13px}.axes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:7px 0}.axes div{background:#081c2b;padding:7px;border-radius:7px;min-width:0}.axes b{display:block;font:600 clamp(14px,4.2vw,19px) monospace;overflow-wrap:anywhere}.bad{color:#ffbc86}#stop{width:auto;padding:7px 13px;background:#29475e;color:#eff6ff}summary{cursor:pointer;font-weight:bold}aside{margin:3px 0 6px}footer{margin-top:20px}
 </style></head><body><main>
-<nav><small>WHEELSIMU　/　TEST 05</small><button id="stop">停止采样</button></nav>
+<nav><small>WHEELSIMU　/　TEST 06</small><button id="stop">停止采样</button></nav>
 <h1>传感器与振动测试</h1><p>不需要连接电脑。分别点下面两个授权按钮，转动、平移手机，再静置几秒。数据只在本机显示。</p>
 <section><header><strong>手机触感</strong><small>navigator.haptic()</small></header>
 <p>在 Brrrowser 中对比轻、重和自定义触感。延迟测试请松开手，保持页面在前台。</p>
@@ -12,6 +12,9 @@
 <p>自定义强度 80% · 锐度 20% · 持续 500 ms</p>
 <button id="later">3 秒后重触一次</button><output id="phoneResult" role="status"></output>
 <p>接口返回值无法确认实际振动，请以手感为准。</p></section>
+<section><header><strong>WebXR 接口检查</strong><small>自动检测</small></header>
+<output id="probe" role="status"></output><p id="trace"></p><button id="recheck">重新检查接口</button>
+<p>若只有 AR 支持，直接点下方「测试 AR 振动」。如果接口消失，关闭此标签页，在目标浏览器中新开链接。手机触感测试无需 XR。</p></section>
 <section><header><strong>WebXR 控制器振动</strong><small>5 秒</small></header>
 <p>只检测 XR 输入设备，无需转动手机。每个可用控制器试振一次（80% · 100 ms）。要测手机机身，请用上方「3 秒后重触一次」。</p>
 <nav><button id="padInline">测试 XR 振动</button><button id="padAR">测试 AR 振动</button></nav>
@@ -204,13 +207,44 @@ function watchPads(session){
 }
 const xrInfo=el('xrInfo'), xrData=el('xrData'), roll=el('roll')
 let runningXR=null,startedXR=false
-async function detectXR(){
- const xr=navigator.xr
- if(!xr?.requestSession){xrInfo.textContent='没有可用的 navigator.xr.requestSession';return}
- const check=async mode=>{try{return await Promise.race([xr.isSessionSupported(mode),new Promise((_,reject)=>setTimeout(reject,2500))])?'支持':'报告不支持'}catch{return '未知'}}
- const modes=await Promise.all(['inline','immersive-ar'].map(check))
- if(!startedXR)xrInfo.textContent='普通 XR '+modes[0]+' · AR '+modes[1]+'，可点按钮实测'
+let seenXR=false,previousXR,previousMethod,probeID=0,busyXR=false,support={},historyXR=[]
+const traceXR=()=>{
+ const xr=navigator.xr,method=xr?.requestSession
+ if(probeID && xr===previousXR && method===previousMethod)return false
+ previousXR=xr;previousMethod=method
+ const action=typeof method==='function'?'发现 requestSession':seenXR?'接口已消失':xr?'有 xr，无 requestSession':'未发现 navigator.xr'
+ if(typeof method==='function')seenXR=true
+ historyXR.push((performance.now()/1000).toFixed(1)+'s '+action)
+ el('trace').textContent=historyXR.slice(-4).join(' → ')
+ return true
 }
+function updateXRButtons(){
+ for(const [key,mode] of [['inline','inline'],['padInline','inline'],['ar','immersive-ar'],['padAR','immersive-ar']]){
+ el(key).disabled=busyXR||typeof navigator.xr?.requestSession!=='function'||support[mode]===false||support[mode]==='checking'
+ }
+}
+async function detectXR(){
+ traceXR()
+ const id=++probeID,xr=navigator.xr,p=el('probe')
+ support={inline:'checking','immersive-ar':'checking'}
+ updateXRButtons()
+ if(typeof xr?.requestSession!=='function'){
+ p.textContent=!window.isSecureContext?'需要 HTTPS':seenXR?'曾检测到接口，现在已消失。请新开页面。':xr?'有 navigator.xr，但缺少 requestSession':'当前页面未获得 navigator.xr，正在继续监听'
+ if(!startedXR)xrInfo.textContent='暂不能启动姿态测试'
+ return
+ }
+ p.textContent='检测普通 XR 和 AR 支持情况…'
+ const check=async mode=>{try{const ok=await Promise.race([xr.isSessionSupported(mode),new Promise((_,reject)=>setTimeout(reject,2500))]);return typeof ok==='boolean'?ok:null}catch{return null}}
+ const [inline,ar]=await Promise.all(['inline','immersive-ar'].map(check))
+ if(id!==probeID||xr!==navigator.xr)return
+ support={inline,'immersive-ar':ar}
+ const label=v=>v===true?'支持':v===false?'不支持':'未知，可尝试'
+ p.textContent='普通 XR · '+label(inline)+'　AR · '+label(ar)
+ if(!startedXR)xrInfo.textContent=p.textContent
+ updateXRButtons()
+}
+el('recheck').onclick=detectXR
+setInterval(()=>{if(traceXR())detectXR()},500)
 function xrSample(m){
  // World up projected onto the viewer's local right and up axes.
  if(!m || !Number.isFinite(m[1]) || !Number.isFinite(m[5]) || Math.hypot(m[1],m[5])<0.3)return null
@@ -224,7 +258,7 @@ async function runXR(mode,padsOnly=false){
  let stage='请求 XR 会话',closing=false,closeTimer
  const phase=text=>{stage=text;status.textContent=kind+' · '+text+'…'}
  let session,timer,count=0,frames=0,first=null,lo=0,hi=0,angle=0,space,reason='',last=0,ended=false
- const buttons=busy=>{el('inline').disabled=el('ar').disabled=el('padInline').disabled=el('padAR').disabled=busy;el('endXR').hidden=!busy}
+ const buttons=busy=>{busyXR=busy;updateXRButtons();el('endXR').hidden=!busy}
  let cleanupPads=()=>{}
  const finish=()=>{
   if(ended)return
@@ -248,7 +282,9 @@ async function runXR(mode,padsOnly=false){
   if(!navigator.xr?.requestSession)throw Error('当前页面没有 WebXR 接口')
   buttons(true);el('endXR').onclick=end
   timer=setTimeout(()=>{reason='请求会话超时（8 秒），浏览器未答复';finish()},8000)
-  const created=await navigator.xr.requestSession(mode,padsOnly?{}:ar?{optionalFeatures:['dom-overlay'],domOverlay:{root:el('overlay')}}:{optionalFeatures:['local']})
+  const pending=navigator.xr.requestSession(mode,padsOnly?{}:ar?{optionalFeatures:['dom-overlay'],domOverlay:{root:el('overlay')}}:{optionalFeatures:['local']})
+  if(traceXR())detectXR()
+  const created=await pending
   if(ended){try{await created.end()}catch{}return}
   clearTimeout(timer)
   runningXR=session=created
