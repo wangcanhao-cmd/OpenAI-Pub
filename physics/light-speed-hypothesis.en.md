@@ -1,8 +1,18 @@
-# Could the Cosmic Environment Set the Speed Limit for Light?
+# Absolute Time and the Speed of Light: Could We Outrun Light Without Traveling Back in Time?
 
 [中文版](./light-speed-hypothesis.md) · English
 
-January 1, 2027 · Research hypothesis and proposed experiments · v0.1
+January 1, 2027 · Research hypothesis and proposed experiments · v0.2
+
+## Core hypothesis
+
+**If a spacecraft outran the light emitted at its departure, it would reach its destination before that light. Why should anyone's time run backward?** The light would still be on its way and would arrive later.
+
+This conjecture assumes a universal order of events. In that order, arrival always follows departure, even for a hypothetical faster-than-light trip. Motion and gravity might change the rates of atomic transitions and other physical processes used to keep time while an underlying absolute time continues uniformly. To preserve this order in two-way communication, every signal, including any reply, would have to travel forward in that same time.
+
+What, then, sets the apparent speed limit? Perhaps the particles, waves, and fields present even in what we call a vacuum constrain particle speeds and cause light from moving sources to converge toward c. **If those influences could be removed, could adding energy to a photon make it travel faster than c?**
+
+These are unverified proposals. A speed limit alone does not establish how clocks behave, and an environmental effect alone would not establish absolute time. The experiments below address the propagation question first.
 
 Even after we pump the air out of a tube, thermal radiation, other particles, and external fields may remain along the light path. Would a pulse of light arrive earlier if we reduced these influences one at a time? If we could reduce them far enough, could new information carried by the pulse arrive ahead of a conventional light signal traveling the same distance in vacuum?
 
